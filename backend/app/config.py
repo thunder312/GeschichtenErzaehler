@@ -71,6 +71,12 @@ class Settings(BaseSettings):
     # Leer = aus. Beispiel: NOVELLE_LANGUAGETOOL_URL=http://127.0.0.1:8081
     languagetool_url: str = ""
 
+    # Kontaktangabe im User-Agent des Vorlagen-Abrufs (app/core/vorlage_laden.py):
+    # Wikipedia & Co. verlangen eine erreichbare Betreiber-Adresse und weisen
+    # sonst mit 403 ab. Leer = generische Kennung ohne Kontakt.
+    # Beispiel: NOVELLE_VORLAGE_KONTAKT=https://geschichten.daniel-ertl.de
+    vorlage_kontakt: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

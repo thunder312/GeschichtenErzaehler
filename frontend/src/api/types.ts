@@ -334,6 +334,19 @@ export interface KiGeruestRandbedingungen {
   sprache: string;
   jahr: string;
   jugendschutz_stufe: string;
+  /** Vorlagen-Material (Webseite/Datei/eigener Text); wird serverseitig gekürzt. */
+  vorlage: string;
+  /** "handlung" | "welt" | "ton" */
+  vorlage_modus: string;
+}
+
+// POST /api/projects/{ordner}/geruest-ki/vorlage-url bzw. vorlage-datei
+export interface KiGeruestVorlage {
+  text: string;
+  titel: string;
+  quelle: string;
+  zeichen: number;
+  gekuerzt: boolean;
 }
 
 // GET /api/projects/{ordner}/geruest-ki/status

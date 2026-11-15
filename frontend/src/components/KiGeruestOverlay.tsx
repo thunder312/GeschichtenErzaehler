@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { api } from "../api/client";
-import type { FundusFigur, KiGeruestFigurEingabe, KiGeruestRandbedingungen, KiGeruestStatus } from "../api/types";
+import type {
+  FundusFigur, KiGeruestFigurEingabe, KiGeruestRandbedingungen, KiGeruestStatus, KiGeruestVorlage,
+} from "../api/types";
 import { fundusFigurenFuerEpoche } from "../utils/fundusMatch";
 import { Button, Input, Label, Select, Textarea } from "./ui";
 
@@ -86,7 +88,29 @@ const HILFE_PRAEMISSE_VERLAUF = (
   </>
 );
 
-const SCHRITTE = ["Grundlagen", "Figuren", "Handlung"];
+const SCHRITTE = ["Grundlagen", "Figuren", "Handlung", "Vorlage"];
+
+/** Entspricht backend/app/core/geruest_ki.py:VORLAGE_MAX_ZEICHEN - alles
+ * darüber wird beim Start abgeschnitten. */
+const VORLAGE_MAX_ZEICHEN = 12000;
+
+const VORLAGE_MODI: { wert: string; label: string; hinweis: string }[] = [
+  {
+    wert: "handlung",
+    label: "Handlungsmuster",
+    hinweis: "Die KI übernimmt den Aufbau (Stationen, Wendepunkte) und überträgt ihn auf dein Setting und deine Figuren.",
+  },
+  {
+    wert: "welt",
+    label: "Welt / Universum (Kanon)",
+    hinweis: "Orte, Figuren und Regeln aus dem Material gelten als Kanon, die Handlung erfindet die KI selbst.",
+  },
+  {
+    wert: "ton",
+    label: "Nur Stimmung / Ton",
+    hinweis: "Nur Atmosphäre und Tempo - keine Namen, Orte oder Handlungselemente werden übernommen.",
+  },
+];
 
 const PHASE_LABEL: Record<string, string> = {
   entwurf: "Die KI entwirft den Kapitelplan...",
@@ -137,6 +161,14 @@ export function KiGeruestOverlay({
   const [schluss, setSchluss] = useState("");
   const [tabus, setTabus] = useState("");
   const [figuren, setFiguren] = useState<KiGeruestFigurEingabe[]>([]);
+  // Vorlagen-Material (Schritt 4): Webseiten, Dateien oder eigener Text.
+  const [vorlage, setVorlage] = useState("");
+  const [vorlageModus, setVorlageModus] = useState("handlung");
+  const [vorlageUrl, setVorlageUrl] = useState("");
+  const [vorlageLaedt, setVorlageLaedt] = useState(false);
+  const [vorlageFehler, setVorlageFehler] = useState<string | null>(null);
+  const [vorlageInfo, setVorlageInfo] = useState<string | null>(null);
+  const dateiInputRef = useRef<HTMLInputElement>(null);
   // Hinweis, wenn die Felder aus einem früheren (fehlgeschlagenen/abgebrochenen)
   // Lauf vorbefüllt wurden.
   const [ausLetztemLauf, setAusLetztemLauf] = useState(false);
@@ -170,6 +202,8 @@ export function KiGeruestOverlay({
         setSchluss(e.schluss ?? "");
         setTabus(e.tabus ?? "");
         setFiguren(e.figuren ?? []);
+        setVorlage(e.vorlage ?? "");
+        setVorlageModus(e.vorlage_modus || "handlung");
         setAusLetztemLauf(true);
       })
       .catch(() => {});
@@ -181,6 +215,50 @@ export function KiGeruestOverlay({
     setJahr(""); setJugendschutzStufe("voll"); setZielwortzahl(1500); setVerlauf("");
     setKonflikt(""); setDramatik(""); setZeitraum(""); setSchluss(""); setTabus("");
     setFiguren([]); setAusLetztemLauf(false);
+    setVorlage(""); setVorlageModus("handlung"); setVorlageUrl("");
+    setVorlageFehler(null); setVorlageInfo(null);
+  }
+
+  /** Haengt eine geladene Quelle (Webseite/Datei) mit Kopfzeile ans Feld an -
+   * der Nutzer sieht und kuerzt den Text dort, bevor er startet. */
+  function quelleAnhaengen(q: KiGeruestVorlage) {
+    const kopf = `### Quelle: ${q.titel ? q.titel + " – " : ""}${q.quelle}`;
+    setVorlage((bisher) => (bisher.trim() ? bisher.trimEnd() + "\n\n" : "") + kopf + "\n" + q.text);
+    setVorlageInfo(
+      `Geladen: ${q.zeichen.toLocaleString("de-DE")} Zeichen aus ${q.quelle}` +
+        (q.gekuerzt ? " (sehr lange Quelle, am Ende gekürzt)" : ""),
+    );
+  }
+
+  async function vorlageVonUrlLaden() {
+    const url = vorlageUrl.trim();
+    if (!url) return;
+    setVorlageLaedt(true);
+    setVorlageFehler(null);
+    setVorlageInfo(null);
+    try {
+      quelleAnhaengen(await api.kiGeruestVorlageUrl(ordner, url));
+      setVorlageUrl("");
+    } catch (e) {
+      setVorlageFehler(e instanceof Error ? e.message : String(e));
+    } finally {
+      setVorlageLaedt(false);
+    }
+  }
+
+  async function vorlageVonDateiLaden(datei: File | undefined) {
+    if (!datei) return;
+    setVorlageLaedt(true);
+    setVorlageFehler(null);
+    setVorlageInfo(null);
+    try {
+      quelleAnhaengen(await api.kiGeruestVorlageDatei(ordner, datei));
+    } catch (e) {
+      setVorlageFehler(e instanceof Error ? e.message : String(e));
+    } finally {
+      setVorlageLaedt(false);
+      if (dateiInputRef.current) dateiInputRef.current.value = "";
+    }
   }
 
   // Fortschritt pollen, solange ein Lauf laeuft. Intervall bewusst 10 s (nicht
@@ -254,6 +332,7 @@ export function KiGeruestOverlay({
     tabus.trim() !== "" ||
     genre.trim() !== "" ||
     jahr.trim() !== "" ||
+    vorlage.trim() !== "" ||
     figuren.some((f) => f.name.trim() || f.kurzbeschreibung.trim());
 
   /** Schließen-Wunsch (✕ / Abbrechen / Escape). Im Formular mit Inhalt erst
@@ -299,6 +378,8 @@ export function KiGeruestOverlay({
       sprache: "Deutsch",
       jahr: jahr.trim(),
       jugendschutz_stufe: jugendschutzStufe,
+      vorlage: vorlage.trim(),
+      vorlage_modus: vorlageModus,
     };
     try {
       await api.kiGeruestStarten(ordner, randbedingungen, sshZielId);
@@ -558,6 +639,91 @@ export function KiGeruestOverlay({
                     <Label>Tabus (was nicht vorkommen darf)</Label>
                     <Input value={tabus} onChange={(e) => setTabus(e.target.value)} />
                   </div>
+                </div>
+              </div>
+            )}
+
+            {schritt === 3 && (
+              <div className="space-y-3">
+                <p className="text-sm text-text-muted">
+                  Optional: Gib der KI Material als Vorlage – Webseiten (z.&nbsp;B. Wikipedia, Fandom-Wiki),
+                  Dateien (.txt, .md, .html, .pdf) oder eigenen Text. Der Text landet unten im Feld, dort
+                  kannst du ihn prüfen, kürzen und ergänzen.
+                </p>
+
+                <div>
+                  <Label>Wofür soll die KI das Material nutzen?</Label>
+                  <Select value={vorlageModus} onChange={(e) => setVorlageModus(e.target.value)}>
+                    {VORLAGE_MODI.map((m) => (
+                      <option key={m.wert} value={m.wert}>{m.label}</option>
+                    ))}
+                  </Select>
+                  <p className="mt-1 text-xs text-text-muted">
+                    {VORLAGE_MODI.find((m) => m.wert === vorlageModus)?.hinweis}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+                  <div>
+                    <Label>Webseite laden</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={vorlageUrl}
+                        onChange={(e) => setVorlageUrl(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") void vorlageVonUrlLaden(); }}
+                        placeholder="https://de.wikipedia.org/wiki/..."
+                        disabled={vorlageLaedt}
+                      />
+                      <Button
+                        variant="secondary"
+                        onClick={() => void vorlageVonUrlLaden()}
+                        disabled={vorlageLaedt || !vorlageUrl.trim()}
+                      >
+                        Laden
+                      </Button>
+                    </div>
+                  </div>
+                  <div>
+                    <Label>Datei laden</Label>
+                    <input
+                      ref={dateiInputRef}
+                      type="file"
+                      accept=".txt,.md,.markdown,.html,.htm,.pdf"
+                      disabled={vorlageLaedt}
+                      onChange={(e) => void vorlageVonDateiLaden(e.target.files?.[0])}
+                      className="block w-full text-xs text-text-muted file:mr-2 file:rounded-lg file:border file:border-border file:bg-bg file:px-3 file:py-2 file:text-sm file:text-text"
+                    />
+                  </div>
+                </div>
+
+                {vorlageLaedt && <p className="text-sm text-text-muted">Wird geladen...</p>}
+                {vorlageFehler && <p className="text-sm text-red-400">{vorlageFehler}</p>}
+                {vorlageInfo && !vorlageFehler && <p className="text-xs text-accent-light">{vorlageInfo}</p>}
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <Label>Vorlage / Material</Label>
+                    {vorlage && (
+                      <button
+                        type="button"
+                        onClick={() => { setVorlage(""); setVorlageInfo(null); }}
+                        className="text-xs text-red-400/80 hover:text-red-400"
+                      >
+                        Leeren
+                      </button>
+                    )}
+                  </div>
+                  <Textarea
+                    rows={12}
+                    value={vorlage}
+                    onChange={(e) => setVorlage(e.target.value)}
+                    placeholder="Hier steht das geladene Material – oder füge eigenen Text direkt ein (Handlungsskizze, Weltbeschreibung, Stilprobe ...)."
+                  />
+                  <p className={`mt-1 text-xs ${vorlage.trim().length > VORLAGE_MAX_ZEICHEN ? "text-amber-400" : "text-text-muted"}`}>
+                    {vorlage.trim().length.toLocaleString("de-DE")} / {VORLAGE_MAX_ZEICHEN.toLocaleString("de-DE")} Zeichen
+                    {vorlage.trim().length > VORLAGE_MAX_ZEICHEN &&
+                      " – alles danach wird nicht berücksichtigt. Kürze den Text oder verschiebe das Wichtigste nach oben."}
+                  </p>
                 </div>
               </div>
             )}

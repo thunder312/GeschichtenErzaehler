@@ -28,6 +28,7 @@ import type {
   KiStartStatus,
   KiGeruestRandbedingungen,
   KiGeruestStatus,
+  KiGeruestVorlage,
   LoginEingabe,
   OllamaModellInfo,
   Ort,
@@ -283,6 +284,25 @@ export const api = {
       `/api/projects/${ordner}/geruest-ki/starten${sshQuery(sshZielId)}`,
       { method: "POST", body: JSON.stringify(randbedingungen) },
     ),
+
+  /** Vorlagen-Material fuer den KI-Entwurf: Text einer Webseite holen. Der Text
+   * kommt nur zurueck (nichts wird gespeichert) und landet im Feld "Vorlage". */
+  kiGeruestVorlageUrl: (ordner: string, url: string) =>
+    anfrage<KiGeruestVorlage>(`/api/projects/${ordner}/geruest-ki/vorlage-url`, {
+      method: "POST",
+      body: JSON.stringify({ url }),
+    }),
+
+  /** Dasselbe fuer eine hochgeladene Datei (.txt, .md, .html, .pdf). */
+  kiGeruestVorlageDatei: (ordner: string, datei: File) => {
+    const formular = new FormData();
+    formular.append("datei", datei);
+    return anfrage<KiGeruestVorlage>(`/api/projects/${ordner}/geruest-ki/vorlage-datei`, {
+      method: "POST",
+      headers: {},
+      body: formular,
+    });
+  },
 
   kiGeruestStatus: (ordner: string) =>
     anfrage<KiGeruestStatus>(`/api/projects/${ordner}/geruest-ki/status`),

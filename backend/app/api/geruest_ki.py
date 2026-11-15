@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
 from pydantic import ValidationError
 
 from app.auth import get_current_user
@@ -33,8 +33,12 @@ from app.core import architekt as arch
 from app.core import fundus as fu
 from app.core import geruest_ki as gk
 from app.core import projekt_dateien as pd
+from app.core import vorlage_laden as vl
 from app.core.ollama_client import OllamaFehler, chat_stream
-from app.schemas import Benutzer, KiGeruestStartAnfrage, KiGeruestStartAntwort, KiGeruestStatusAntwort
+from app.schemas import (
+    Benutzer, KiGeruestStartAnfrage, KiGeruestStartAntwort, KiGeruestStatusAntwort,
+    KiGeruestVorlageAntwort, KiGeruestVorlageUrlAnfrage,
+)
 from app.services import (
     fundus_datei, ollama_basis_url, ordner_nach_umbenennung, projekt_pfad, rollen_modell_override,
 )
@@ -139,6 +143,8 @@ def _anfrage_zu_randbedingungen(anfrage: KiGeruestStartAnfrage) -> gk.Randbeding
         sprache=anfrage.sprache,
         jahr=anfrage.jahr,
         jugendschutz_stufe=anfrage.jugendschutz_stufe,
+        vorlage=anfrage.vorlage,
+        vorlage_modus=anfrage.vorlage_modus,
     )
 
 
@@ -150,6 +156,14 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         log=[f"KI entwirft {rb.kapitelanzahl} Kapitel aus deinen Vorgaben..."],
     )
     try:
+        rb.vorlage, vorlage_gekuerzt = gk.vorlage_kuerzen(rb.vorlage)
+        if rb.vorlage:
+            _log_anhaengen(
+                projekt_root,
+                f"Vorlagen-Material: {len(rb.vorlage)} Zeichen"
+                + (f" (gekürzt auf die ersten {gk.VORLAGE_MAX_ZEICHEN} - der Rest wird nicht berücksichtigt)"
+                   if vorlage_gekuerzt else "") + ".",
+            )
         # Der Fundus-Auszug hängt hinten dran, damit der große statische
         # SYSTEM_PROMPT-Präfix davor über Aufrufe hinweg cachebar bleibt.
         system = gk.system_prompt() + _fundus_kontext(settings, username, projekt_root)
@@ -157,7 +171,7 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         modell = rollen_modell_override(settings, "geruest_dramaturg")
         schema = gk.antwort_schema(rb.kapitelanzahl)
         ueberschreibe = {
-            "num_ctx": gk.num_ctx_fuer(rb.kapitelanzahl),
+            "num_ctx": gk.num_ctx_fuer(rb.kapitelanzahl, len(rb.vorlage)),
             "num_predict": gk.num_predict_fuer(rb.kapitelanzahl),
         }
 
@@ -228,6 +242,38 @@ def geruest_ki_starten(ordner: str, anfrage: KiGeruestStartAnfrage, background_t
         _entwurf_lauf, settings, benutzer.username, projekt_root, ssh_ziel_id, rb, epoche_anzeigename,
     )
     return KiGeruestStartAntwort(gestartet=True)
+
+
+def _vorlage_antwort(v: vl.VorlageText) -> KiGeruestVorlageAntwort:
+    return KiGeruestVorlageAntwort(
+        text=v.text, titel=v.titel, quelle=v.quelle, zeichen=len(v.text), gekuerzt=v.gekuerzt,
+    )
+
+
+# Synchrone Endpunkte (def): FastAPI legt Netzwerkabruf und PDF-Extraktion in den
+# Threadpool. Beide liefern nur Text ans Frontend zurueck (kein Speichern) - der
+# Nutzer pruft ihn im Feld "Vorlage / Material", bevor er den Entwurf startet.
+@router.post("/{ordner:path}/geruest-ki/vorlage-url", response_model=KiGeruestVorlageAntwort)
+def geruest_ki_vorlage_url(ordner: str, anfrage: KiGeruestVorlageUrlAnfrage,
+                            settings: Settings = Depends(get_settings),
+                            benutzer: Benutzer = Depends(get_current_user)):
+    projekt_pfad(settings, benutzer.username, ordner)  # Zugriffs-/Existenzpruefung
+    try:
+        return _vorlage_antwort(vl.url_text(anfrage.url, settings.vorlage_kontakt))
+    except vl.VorlageFehler as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/{ordner:path}/geruest-ki/vorlage-datei", response_model=KiGeruestVorlageAntwort)
+def geruest_ki_vorlage_datei(ordner: str, datei: UploadFile = File(...),
+                              settings: Settings = Depends(get_settings),
+                              benutzer: Benutzer = Depends(get_current_user)):
+    projekt_pfad(settings, benutzer.username, ordner)
+    daten = datei.file.read(vl.MAX_DATEI_BYTES + 1)
+    try:
+        return _vorlage_antwort(vl.datei_text(datei.filename or "", daten))
+    except vl.VorlageFehler as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @router.get("/{ordner:path}/geruest-ki/status", response_model=KiGeruestStatusAntwort)

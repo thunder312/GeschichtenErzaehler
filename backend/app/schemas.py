@@ -651,6 +651,22 @@ class KiGeruestStartAnfrage(BaseModel):
     sprache: str = "Deutsch"
     jahr: str = ""
     jugendschutz_stufe: str = "voll"
+    # Vorlagen-Material (Webseiten-/Datei-/eigener Text), wird beim Start auf
+    # geruest_ki.VORLAGE_MAX_ZEICHEN gekuerzt. `vorlage_modus`: handlung | welt | ton.
+    vorlage: str = Field(default="", max_length=300000)
+    vorlage_modus: str = "handlung"
+
+
+class KiGeruestVorlageUrlAnfrage(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+
+
+class KiGeruestVorlageAntwort(BaseModel):
+    text: str
+    titel: str
+    quelle: str
+    zeichen: int
+    gekuerzt: bool
 
 
 class KiGeruestStartAntwort(BaseModel):
