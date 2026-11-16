@@ -23,6 +23,7 @@ app/api/projects.py:geruest_schreiben es beim manuellen Speichern tut.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
 from pydantic import ValidationError
@@ -155,6 +156,11 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         projekt_root, laeuft=True, phase="entwurf", abgeschlossen=False, fehler=None,
         log=[f"KI entwirft {rb.kapitelanzahl} Kapitel aus deinen Vorgaben..."],
     )
+    protokoll: dict = {
+        "zeitpunkt": datetime.now().isoformat(timespec="seconds"),
+        "ssh_ziel_id": ssh_ziel_id,
+        "versuche": [],
+    }
     try:
         rb.vorlage, vorlage_gekuerzt = gk.vorlage_kuerzen(rb.vorlage)
         if rb.vorlage:
@@ -174,6 +180,10 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
             "num_ctx": gk.num_ctx_fuer(rb.kapitelanzahl, len(rb.vorlage)),
             "num_predict": gk.num_predict_fuer(rb.kapitelanzahl),
         }
+        protokoll.update(
+            modell=modell, optionen=ueberschreibe, vorlage_zeichen=len(rb.vorlage),
+            vorlage_gekuerzt=vorlage_gekuerzt, system_prompt=system, user_prompt=user,
+        )
 
         with ollama_basis_url(settings, ssh_ziel_id) as base_url:
             ergebnis = None
@@ -184,10 +194,14 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
                 )
                 if versuch == 2:
                     _log_anhaengen(projekt_root, "Antwort war unvollständig - zweiter Versuch...")
+                    protokoll["versuche"][-1]["verworfen"] = True
+                versuch_protokoll = {"nr": versuch, "user_prompt": nachricht, "antwort": None}
+                protokoll["versuche"].append(versuch_protokoll)
                 antwort_text = await _stream_mit_fortschritt(
                     base_url, system, nachricht, schema=schema, ueberschreibe=ueberschreibe,
                     modell=modell, projekt_root=projekt_root, kapitelanzahl=rb.kapitelanzahl,
                 )
+                versuch_protokoll["antwort"] = antwort_text
                 try:
                     ergebnis = gk.antwort_validieren(antwort_text, rb)
                     break
@@ -225,6 +239,9 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         )
     except Exception as e:  # Sicherheitsnetz, analog app/api/analysator.py
         _log_anhaengen(projekt_root, f"Unerwarteter Fehler: {e}", laeuft=False, fehler=str(e))
+    finally:
+        protokoll["fehler"] = gk.status_lesen(projekt_root).get("fehler")
+        gk.ki_log_anhaengen(projekt_root, protokoll)
 
 
 @router.post("/{ordner:path}/geruest-ki/starten", response_model=KiGeruestStartAntwort, status_code=202)

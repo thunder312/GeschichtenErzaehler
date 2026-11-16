@@ -44,6 +44,11 @@ GERUEST_KI_STATUS_DATEINAME = "geruest_ki_status.json"
 # Lauf fehlschlug/abgebrochen wurde. Analog zu app/core/analysator.py:
 # analyse_speichern, das den importierten Rohtext dauerhaft sichert.
 GERUEST_KI_EINGABE_DATEINAME = "geruest_ki_eingabe.json"
+# Protokoll der tatsaechlichen KI-Aufrufe (System-/User-Prompt, Rohantwort je
+# Versuch) - damit sich nachtraeglich pruefen laesst, was z.B. ein Vorlagen-
+# Material bewirkt hat. Es werden nur die letzten Laeufe behalten.
+GERUEST_KI_LOG_DATEINAME = "geruest_ki_log.json"
+GERUEST_KI_LOG_MAX_LAEUFE = 5
 
 STANDARD_ZIELWORTZAHL = 1500
 
@@ -611,6 +616,32 @@ def eingabe_lesen(projekt_root: Path) -> dict | None:
         return json.loads(pfad.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def ki_log_datei(projekt_root: Path) -> Path:
+    return projekt_root / "projekt" / GERUEST_KI_LOG_DATEINAME
+
+
+def ki_log_anhaengen(projekt_root: Path, eintrag: dict) -> None:
+    """Haengt einen Lauf ans KI-Protokoll an (aelteste fallen nach
+    GERUEST_KI_LOG_MAX_LAEUFE weg). Fehler beim Schreiben duerfen den Lauf
+    nie abbrechen."""
+    pfad = ki_log_datei(projekt_root)
+    try:
+        try:
+            laeufe = json.loads(pfad.read_text(encoding="utf-8"))
+            if not isinstance(laeufe, list):
+                laeufe = []
+        except (OSError, ValueError):
+            laeufe = []
+        laeufe.append(eintrag)
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        pfad.write_text(
+            json.dumps(laeufe[-GERUEST_KI_LOG_MAX_LAEUFE:], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
 
 
 def verwaiste_laeufe_zuruecksetzen(projects_root: Path) -> int:

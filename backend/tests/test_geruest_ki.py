@@ -233,6 +233,36 @@ def test_api_starten_erzeugt_geruest_und_status_wird_fertig(client):
     assert detail["jahr"] == "1815"
 
 
+def test_api_lauf_schreibt_ki_protokoll_mit_vorlage_und_antwort(client, tmp_path):
+    ordner = client.post("/api/projects", json={"titel": "LogTest", "epoche": "Regency"}).json()["ordner"]
+
+    client.post(
+        f"/api/projects/{ordner}/geruest-ki/starten",
+        json={"praemisse": "Zwei treffen sich.", "kapitelanzahl": 3, "setting": "Regency",
+              "jahr": "1815", "vorlage": "### Quelle: Test\nCarlton House", "vorlage_modus": "welt"},
+    )
+
+    logs = list((tmp_path / "projects").rglob("geruest_ki_log.json"))
+    assert len(logs) == 1
+    laeufe = json.loads(logs[0].read_text(encoding="utf-8"))
+    assert len(laeufe) == 1
+    lauf = laeufe[0]
+    assert "Carlton House" in lauf["user_prompt"]
+    assert lauf["vorlage_zeichen"] > 0
+    assert lauf["system_prompt"]
+    assert len(lauf["versuche"]) == 1
+    assert json.loads(lauf["versuche"][0]["antwort"])
+    assert lauf["fehler"] is None
+
+
+def test_ki_log_behaelt_nur_letzte_laeufe(tmp_path):
+    from app.core import geruest_ki as gk
+    for i in range(gk.GERUEST_KI_LOG_MAX_LAEUFE + 2):
+        gk.ki_log_anhaengen(tmp_path, {"nr": i})
+    laeufe = json.loads(gk.ki_log_datei(tmp_path).read_text(encoding="utf-8"))
+    assert [l["nr"] for l in laeufe] == list(range(2, gk.GERUEST_KI_LOG_MAX_LAEUFE + 2))
+
+
 def test_api_status_ohne_lauf_ist_leer(client):
     ordner = client.post("/api/projects", json={"titel": "Leer", "epoche": "Regency"}).json()["ordner"]
     status = client.get(f"/api/projects/{ordner}/geruest-ki/status").json()
