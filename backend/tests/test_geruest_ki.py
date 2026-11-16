@@ -285,3 +285,38 @@ def test_api_eingabe_wird_gesichert_und_ist_wieder_abrufbar(client):
     assert gespeichert["kapitelanzahl"] == 4
     assert gespeichert["genre"] == "Krimi"
     assert gespeichert["figuren"][0]["name"] == "Mara"
+
+
+# --- Pflichtfeld "vorlage_einzelheiten" ------------------------------------------
+
+def test_schema_ohne_vorlage_hat_kein_pflichtfeld():
+    s = gk.antwort_schema(3)
+    assert "vorlage_einzelheiten" not in s["properties"]
+    assert "vorlage_einzelheiten" not in s["required"]
+
+
+def test_schema_mit_vorlage_hat_pflichtfeld_als_erstes_mit_mindestens_drei():
+    s = gk.antwort_schema(3, mit_vorlage=True)
+    assert next(iter(s["properties"])) == "vorlage_einzelheiten"
+    assert s["required"][0] == "vorlage_einzelheiten"
+    assert s["properties"]["vorlage_einzelheiten"]["minItems"] == 3
+
+
+def test_vorlage_pflicht_nur_bei_welt_und_handlung_mit_text():
+    def rb(modus, text="Material"):
+        return gk.Randbedingungen(praemisse="x", kapitelanzahl=3, setting="Regency", vorlage=text, vorlage_modus=modus)
+    assert gk.vorlage_pflicht(rb("welt")) and gk.vorlage_pflicht(rb("handlung"))
+    assert not gk.vorlage_pflicht(rb("ton"))
+    assert not gk.vorlage_pflicht(rb("welt", ""))
+
+
+def test_validierung_meldet_genutzte_einzelheiten_im_hinweis():
+    rb = gk.Randbedingungen(praemisse="x", kapitelanzahl=3, setting="Regency", vorlage="M", vorlage_modus="welt")
+    antwort = _antwort(3)
+    antwort["vorlage_einzelheiten"] = [
+        {"einzelheit": "Carlton House", "fundstelle": "...", "verwendung_im_geruest": "Kapitel 1"},
+    ]
+    erg = gk.antwort_validieren(json.dumps(antwort), rb)
+    assert any("Carlton House" in h for h in erg.hinweise)
+    ohne = gk.antwort_validieren(json.dumps(_antwort(3)), rb)
+    assert any("keine Einzelheit" in h for h in ohne.hinweise)

@@ -175,10 +175,10 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         system = gk.system_prompt() + _fundus_kontext(settings, username, projekt_root)
         user = gk.randbedingungen_json(rb)
         modell = rollen_modell_override(settings, "geruest_dramaturg")
-        schema = gk.antwort_schema(rb.kapitelanzahl)
+        schema = gk.antwort_schema(rb.kapitelanzahl, gk.vorlage_pflicht(rb))
         ueberschreibe = {
             "num_ctx": gk.num_ctx_fuer(rb.kapitelanzahl, len(rb.vorlage)),
-            "num_predict": gk.num_predict_fuer(rb.kapitelanzahl),
+            "num_predict": gk.num_predict_fuer(rb.kapitelanzahl, gk.vorlage_pflicht(rb)),
         }
         protokoll.update(
             modell=modell, optionen=ueberschreibe, vorlage_zeichen=len(rb.vorlage),
