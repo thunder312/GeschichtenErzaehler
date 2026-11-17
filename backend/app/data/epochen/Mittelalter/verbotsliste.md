@@ -93,7 +93,6 @@ desto besser die Trefferquote. Beim Schreiben laufend ergänzen.
   mit Vornamen und "du" angesprochen
 - "Hochmittelalter", "Mittelalter", "Dreiständeordnung" als Wort in Erzähltext oder
   Rede: das sind spätere Fachbegriffe. Figuren sagen "die gottgewollte Ordnung"
-- "Prinz" als Titel (erst frühneuzeitlich). Es heißt Königssohn, Herzog, Graf
 
 ## Eigene Ergänzungen
 (hier während des Schreibens eintragen, was beim Lesen aufgefallen ist)
