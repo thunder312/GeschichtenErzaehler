@@ -387,21 +387,6 @@ def autor_rolle_erkennen(geruest: str) -> str:
     return "autor"
 
 
-def automatische_fortsetzung_aktiviert(geruest: str) -> bool:
-    """Default AUS, auch wenn das Feld fehlt - bewusst der sicherere
-    Standard (siehe Bedienungsanleitung Abschnitt 9b). Das Label wird
-    bewusst mit (?:...)+ VOR der Erfassung beliebig oft konsumiert, nicht
-    nur einmal, falls der Architekt es (wie schon bei anderen Feldern live
-    beobachtet) verdoppelt ins Geruest schreibt - ohne das (?:...)+ wuerde
-    die einfache Version des Musters dann das Label selbst als Wert
-    einfangen statt "Ein"/"Aus"."""
-    treffer = re.search(r"(?:Automatische Fortsetzung\s*[:\-]?\s*)+([A-Za-zÄÖÜäöüß]+)",
-                         geruest, re.IGNORECASE)
-    if not treffer:
-        return False
-    return treffer.group(1).lower().startswith("ein")
-
-
 def titel_erkennen(geruest: str) -> str | None:
     treffer = re.search(r"##\s*Titel\s*\n+(.+)", geruest)
     if not treffer:

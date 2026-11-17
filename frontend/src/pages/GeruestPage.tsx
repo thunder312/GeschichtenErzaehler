@@ -631,14 +631,6 @@ export function GeruestPage({ ordner, projekt, onGeaendert, onOrdnerUmbenannt, o
               <dd>{projekt?.autor_modell ?? "–"}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-text-muted">Automatische Fortsetzung</dt>
-              <dd>
-                <Badge tone={projekt?.automatische_fortsetzung ? "amber" : "green"}>
-                  {projekt?.automatische_fortsetzung ? "Ein" : "Aus"}
-                </Badge>
-              </dd>
-            </div>
-            <div className="flex items-center justify-between">
               <dt className="text-text-muted">Letztes geplantes Kapitel</dt>
               <dd>{projekt?.letztes_geplantes_kapitel ?? "–"}</dd>
             </div>

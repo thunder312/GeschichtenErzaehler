@@ -111,11 +111,6 @@ Im erzeugten Gerüst legst du unter anderem fest:
 
 - **Jugendschutz-Stufe** — *Voll*, *Angedeutet* oder *Jugendfrei*. Steuert,
   wie explizit der Autor schreiben darf.
-- **Automatische Fortsetzung** — standardmäßig **aus**. Ein zu kurzes
-  Kapitel automatisch weiterschreiben zu lassen war wiederholt Ursache für
-  doppelte Kapitelüberschriften oder sinnfreien Füll-Text; bei
-  ausgeschalteter Fortsetzung bekommst du stattdessen nur einen Hinweis mit
-  der aktuellen Wortzahl.
 - **Kapitelplan** — Ziel-Ereignis und Zielwortzahl je Kapitel. Das
   **letzte** geplante Kapitel muss laut Architekten-Vorgabe den
   Kernkonflikt (und einen eventuellen Nebenstrang) tatsächlich auflösen,
@@ -123,8 +118,7 @@ Im erzeugten Gerüst legst du unter anderem fest:
 
 Das Gerüst lässt sich im selben Tab auch von Hand nachbearbeiten — wirkt
 sich ab dem nächsten Schreiben-Aufruf aus. **Rahmen** (Zeitangabe, Ort,
-Erzählperspektive, Tempus, Tonlage, Jugendschutz-Stufe, Automatische
-Fortsetzung), **Titel**, **Unerhörte Begebenheit**, **Figuren** (je eine
+Erzählperspektive, Tempus, Tonlage, Jugendschutz-Stufe), **Titel**, **Unerhörte Begebenheit**, **Figuren** (je eine
 Karte mit Name und Details) sowie **Konflikt** und **Nebenstrang** sind
 eigene, beschriftete Felder statt eines einzigen Freitext-Blocks —
 Nebenstrang ist dabei wirklich optional und bleibt leer, wenn nichts

@@ -153,7 +153,7 @@ def test_zusammenbauen_setzt_woertliche_pflicht_marker():
 
     assert g.jahr_erkennen(txt) == "1815"
     assert g.jugendschutz_stufe_erkennen(txt) == "angedeutet"
-    assert g.automatische_fortsetzung_aktiviert(txt) is False
+    assert "Automatische Fortsetzung" not in txt
     assert g.titel_erkennen(txt) == "Der Ball"
 
 

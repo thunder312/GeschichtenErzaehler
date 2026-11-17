@@ -436,26 +436,8 @@ def explizitheit_pruefen(text: str, stufe: str) -> list[Finding]:
 
 
 # ---------------------------------------------------------------------------
-# Kapitel-Neustart / vorzeitiges Kapitelende / Meta-Zeilen (bei Fortsetzung)
+# Kapitel-Neustart / vorzeitiges Kapitelende
 # ---------------------------------------------------------------------------
-
-META_ZEILEN_MUSTER = re.compile(
-    r"^\s*(-{2,}|#{2,}|\*{2,})\s*$"
-    r"|^\s*\[?(wortzahl|word count|gedankenerhebung)\b.*$"
-    r"|^\s*\d+\s*w(oe|ö)rter\s*\.?\s*(halte dich .*|halt dich .*|bitte .*)?$"
-    r"|^\s*hier ist (die|der|das) (fortgesetzte|fortsetzung|weitere).*$"
-    r"|^\s*(fortsetzung|hier folgt die fortsetzung)\s*:?\s*$"
-    r"|^\s*kapitel\s+\S+\s+(endet|ist zu ende|ist beendet|ist fertig)\b.*$"
-    r"|^\s*(ende|schluss|fortsetzung folgt)\s+(des|von)\s+kapitel\b.*$"
-    r"|^\s*dies ist die fortsetzung (des|von) kapitel.*$",
-    re.IGNORECASE,
-)
-
-
-def meta_zeilen_entfernen(text: str) -> str:
-    zeilen = [z for z in text.split("\n") if not META_ZEILEN_MUSTER.match(z)]
-    return "\n".join(zeilen).strip()
-
 
 _FUEHRENDE_MARKDOWN_UEBERSCHRIFT_MUSTER = re.compile(
     r"^\s*#{1,6}[ \t]*\*{0,2}[ \t]*(Kapitel\s+\S+.*?)[ \t]*\*{0,2}[ \t]*\n+", re.IGNORECASE,
@@ -605,41 +587,11 @@ def vorzeitige_kapitelende_abschneiden(text: str, mindest_rest: int = 50) -> tup
     return text[:grenze].rstrip(), [finding]
 
 
-def fuehrende_duplikate_entfernen(bisheriger_text: str, fortsetzung: str,
-                                   max_fenster: int = 4) -> tuple[str, list[Finding]]:
-    """Prueft, ob die ERSTEN k Absaetze der Fortsetzung mit den LETZTEN k
-    Absaetzen des bisherigen Texts uebereinstimmen, fuer absteigende
-    Fenstergroessen, und entfernt den groessten gefundenen Treffer."""
-    bisherige = [a for a in bisheriger_text.split("\n\n") if a.strip()]
-    neue = [a for a in fortsetzung.split("\n\n") if a.strip()]
-
-    fenster_max = min(max_fenster, len(bisherige), len(neue))
-    for k in range(fenster_max, 0, -1):
-        alte_fenster = bisherige[-k:]
-        neue_fenster = neue[:k]
-        aehnlichkeiten = [
-            difflib.SequenceMatcher(None, a.strip(), b.strip()).ratio()
-            for a, b in zip(alte_fenster, neue_fenster)
-        ]
-        if min(aehnlichkeiten) > 0.75:
-            finding = Finding(
-                "fuehrende_duplikate",
-                f"{k} wiederholte(r) Absatz/Absätze aus der Fortsetzung "
-                f"entfernt (Modell hat trotz Anweisung dupliziert).",
-                schwere="info",
-            )
-            return "\n\n".join(neue[k:]), [finding]
-
-    return fortsetzung, []
-
-
 def interne_wiederholung_abschneiden(text: str, min_fenster: int = 2, max_fenster: int = 10,
                                       mindest_wiederholungen: int = 3) -> tuple[str, list[Finding]]:
     """Erkennt einen Absatzblock, den das Modell INNERHALB EINES generierten
     Texts mehrfach hintereinander (fast) identisch wiederholt hat - eine
-    haengengebliebene Generierungsschleife, anders als
-    fuehrende_duplikate_entfernen() (Ueberlappung zwischen ZWEI
-    Fortsetzungs-Aufrufen). Schneidet nach der ERSTEN Kopie des Blocks ab."""
+    haengengebliebene Generierungsschleife. Schneidet nach der ERSTEN Kopie des Blocks ab."""
     absaetze = [a for a in text.split("\n\n") if a.strip()]
     n = len(absaetze)
     for k in range(min_fenster, min(max_fenster, n // mindest_wiederholungen) + 1):

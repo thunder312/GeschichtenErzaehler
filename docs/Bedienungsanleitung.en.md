@@ -330,6 +330,8 @@ outline.
 
 ### 9b. Automatic continuation (default: off)
 
+> **As of 2026-11-17:** The GUI (backend/frontend) no longer has automatic continuation. In a live test (10 chapters) the author retold the chapter from the beginning instead of continuing it, producing a reworded duplicate. The "Automatische Fortsetzung" framework entry is no longer evaluated. This section now only describes the old CLI script `pre-GUI/novelle.py`.
+
 Question 4 in the architect interview:
 
 ```

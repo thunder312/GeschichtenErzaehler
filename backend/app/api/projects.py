@@ -336,7 +336,6 @@ def projekt_lesen(ordner: str, settings: Settings = Depends(get_settings),
         jahr=g.jahr_erkennen(geruest_text) if geruest_text else None,
         jugendschutz_stufe=g.jugendschutz_stufe_erkennen(geruest_text) if geruest_text else None,
         autor_modell=g.autor_rolle_erkennen(geruest_text) if geruest_text else None,
-        automatische_fortsetzung=g.automatische_fortsetzung_aktiviert(geruest_text) if geruest_text else None,
         letztes_geplantes_kapitel=g.letztes_geplantes_kapitel(geruest_text) if geruest_text else None,
         kapitelplan=g.kapitelplan_erkennen(geruest_text) if geruest_text else {},
     )

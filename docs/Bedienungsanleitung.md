@@ -321,6 +321,8 @@ beide Modelle zum Vergleich nutzt, egal was im Gerüst steht.
 
 ### 9b. Automatische Fortsetzung (Standard: Aus)
 
+> **Stand 2026-11-17:** Die GUI (Backend/Frontend) hat keine automatische Fortsetzung mehr. Im Live-Test (10 Kapitel) erzählte der Autor das Kapitel dabei von vorn neu, statt es weiterzuschreiben, das Ergebnis war eine umformulierte Doppelung. Der Gerüst-Eintrag „Automatische Fortsetzung" wird nicht mehr ausgewertet. Dieser Abschnitt beschreibt nur noch das alte CLI-Skript `pre-GUI/novelle.py`.
+
 Frage 4 im Architekten-Interview:
 
 ```

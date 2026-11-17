@@ -40,7 +40,8 @@ async def _fake_chat_stream(base_url, rolle, system, user, ueberschreibe=None,
     yield ChatEvent("done", text=KAPITELTEXT_ENTWURF, meta={"woerter": 40, "token_pro_sekunde": 12.0})
 
 
-async def _fake_sammle_antwort(base_url, rolle, system, user, format=None, modell_override=None):
+async def _fake_sammle_antwort(base_url, rolle, system, user, format=None, modell_override=None,
+                                ueberschreibe=None):
     if format == "json":
         return '{"befunde": []}', {}
     return "Kurze Zusammenfassung des Kapitelstands.", {}

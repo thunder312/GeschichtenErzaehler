@@ -679,18 +679,15 @@ def regeln_text_bauen() -> str:
 _RAHMEN_ABSCHNITT_MUSTER = re.compile(r"##\s*Rahmen\s*\n", re.IGNORECASE)
 _JUGENDSCHUTZ_LITERAL_MUSTER = re.compile(r"Jugendschutz-Stufe\s*[:\-]", re.IGNORECASE)
 _JUGENDSCHUTZ_STICHWORT_MUSTER = re.compile(r"\b(Jugendfrei|Angedeutet|Voll)\b", re.IGNORECASE)
-_FORTSETZUNG_LITERAL_MUSTER = re.compile(r"Automatische Fortsetzung\s*[:\-]", re.IGNORECASE)
-_FORTSETZUNG_STICHWORT_MUSTER = re.compile(r"\bAutomatische Fortsetzung\b[^\n]{0,20}\b(Ein|Aus)\b", re.IGNORECASE)
 
 
 def _rahmen_normalisieren(geruest: str) -> str:
     """Sicherheitsnetz gegen ein reales, beim Live-Test beobachtetes
     Fehlerbild: die Synthese-Antwort uebernimmt manchmal das Rahmen-Format
     der Epoche-Persona woertlich (eine einzige, mit Kommas getrennte
-    Aufzaehlung, z.B. "..., Jugendfrei, Automatische Fortsetzung (Ein)")
-    STATT der fuer geruest.py:jugendschutz_stufe_erkennen()/
-    automatische_fortsetzung_aktiviert() erforderlichen eigenen, woertlichen
-    Zeilen ("Jugendschutz-Stufe: Jugendfrei"). Ohne dieses Sicherheitsnetz
+    Aufzaehlung, z.B. "..., Jugendfrei, ...")
+    STATT der fuer geruest.py:jugendschutz_stufe_erkennen() erforderlichen
+    eigenen, woertlichen Zeilen ("Jugendschutz-Stufe: Jugendfrei"). Ohne dieses Sicherheitsnetz
     faellt eine z.B. als "Jugendfrei" erkannte Geschichte beim Parsen
     stillschweigend auf den score-seitigen Default "voll" zurueck - der
     genaue GEGENTEIL-Fall einer harmlosen Geschichte, die faelschlich als
@@ -712,10 +709,6 @@ def _rahmen_normalisieren(geruest: str) -> str:
         stichwort = _JUGENDSCHUTZ_STICHWORT_MUSTER.search(rahmen_block)
         wert = stichwort.group(1).capitalize() if stichwort else "Voll"
         einfuegungen.append(f"Jugendschutz-Stufe: {wert}")
-    if not _FORTSETZUNG_LITERAL_MUSTER.search(rahmen_block):
-        stichwort = _FORTSETZUNG_STICHWORT_MUSTER.search(rahmen_block)
-        wert = stichwort.group(1).capitalize() if stichwort else "Aus"
-        einfuegungen.append(f"Automatische Fortsetzung: {wert}")
 
     if not einfuegungen:
         return geruest
@@ -792,7 +785,6 @@ def rahmen_aufbauen(geruest: str, fakten: dict) -> str:
         tempus = "Präsens"
     else:
         tempus = "Vergangenheitsform"
-    fortsetzung = "Ein" if re.search(r"\bein\b", felder.get("fortsetzung", ""), re.IGNORECASE) else "Aus"
     jugendschutz = fakten.get("jugendschutz") or (felder.get("jugendschutz") or "Voll").split()[-1].capitalize()
     if jugendschutz not in ("Voll", "Angedeutet", "Jugendfrei"):
         jugendschutz = "Voll"
@@ -809,7 +801,6 @@ def rahmen_aufbauen(geruest: str, fakten: dict) -> str:
         f"*   **Tonlage:** {felder.get('tonlage', '')}".rstrip(),
         f"*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: {jugendschutz}",
         "*   **Autor-Modell:** Autor-Modell: Mistral",
-        f"*   **Automatische Fortsetzung:** Automatische Fortsetzung: {fortsetzung}",
     ]
     return geruest[:start] + "\n" + "\n".join(zeilen) + "\n" + geruest[ende:]
 

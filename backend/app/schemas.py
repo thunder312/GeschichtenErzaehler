@@ -129,7 +129,6 @@ class ProjektDetail(BaseModel):
     jahr: str | None = None
     jugendschutz_stufe: str | None = None
     autor_modell: str | None = None
-    automatische_fortsetzung: bool | None = None
     letztes_geplantes_kapitel: int | None = None
     kapitelplan: dict[int, int] = {}
 

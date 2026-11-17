@@ -118,11 +118,6 @@ In the generated outline you set, among other things:
 - **Jugendschutz-Stufe** (Content Rating) — *Voll* (Full), *Angedeutet*
   (Implied) or *Jugendfrei* (Family-Friendly). Controls how explicit the
   Author is allowed to write.
-- **Automatische Fortsetzung** (Automatic Continuation) — **off** by
-  default. Automatically continuing a chapter that turned out too short
-  repeatedly caused duplicate chapter headings or nonsensical filler text;
-  with continuation switched off, you instead just get a notice with the
-  current word count.
 - **Kapitelplan** (Chapter Plan) — the target event and target word count
   per chapter. According to the Architect's own rules, the **last**
   planned chapter must actually resolve the core conflict (and any

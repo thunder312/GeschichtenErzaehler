@@ -154,7 +154,6 @@ export interface RahmenFelder {
   tempus: "vergangenheitsform" | "praesens";
   tonlage: string;
   jugendschutzStufe: "voll" | "angedeutet" | "jugendfrei";
-  automatischeFortsetzung: "ein" | "aus";
   weitereAngaben: string;
 }
 
@@ -167,7 +166,6 @@ export function leereRahmenFelder(): RahmenFelder {
     tempus: "vergangenheitsform",
     tonlage: "",
     jugendschutzStufe: "voll",
-    automatischeFortsetzung: "aus",
     weitereAngaben: "",
   };
 }
@@ -198,14 +196,6 @@ function jugendschutzAusRohwert(wertRoh: string): RahmenFelder["jugendschutzStuf
   return null;
 }
 
-/** Wie backend/app/core/geruest.py:automatische_fortsetzung_aktiviert(). */
-function fortsetzungAusRohwert(wertRoh: string): RahmenFelder["automatischeFortsetzung"] | null {
-  const w = entferneWiederholtesLabel(wertRoh, "Automatische Fortsetzung").toLowerCase();
-  if (w.startsWith("ein")) return "ein";
-  if (w.startsWith("aus")) return "aus";
-  return null;
-}
-
 /** In der Praxis gibt es fuer Prosa nur diese zwei sinnvollen Werte (siehe
  * auch die Tempus-Regel in personas/lektor.txt) - anders als bei
  * "erzaehlperspektive" lohnt sich hier ein echtes Dropdown statt Freitext,
@@ -231,7 +221,6 @@ export function rahmenFelderAusBody(body: string): RahmenFelder {
   const felder = leereRahmenFelder();
   const unbekannt: string[] = [];
   let jugendschutzGefunden = false;
-  let fortsetzungGefunden = false;
 
   const bulletsGefunden = bulletZeilenParsen(body);
   const bullets = bulletsGefunden.length > 0 ? bulletsGefunden : kommaGetrennteBulletsParsen(body);
@@ -260,12 +249,11 @@ export function rahmenFelderAusBody(body: string): RahmenFelder {
       }
     }
     if (vereinfacht(bullet.label).includes("automatische fortsetzung")) {
-      const fortsetzung = fortsetzungAusRohwert(bullet.wert);
-      if (fortsetzung) {
-        felder.automatischeFortsetzung = fortsetzung;
-        fortsetzungGefunden = true;
-        continue;
-      }
+      // Die automatische Fortsetzung gibt es seit 2026-11-17 nicht mehr (sie
+      // erzaehlte das Kapitel von vorn neu). Alte Geruest-Zeilen dazu werden
+      // beim naechsten Speichern bewusst verworfen, nicht als "weitere
+      // Angaben" aufgehoben.
+      continue;
     }
     if (vereinfacht(bullet.label).includes("autor-modell") || vereinfacht(bullet.label) === "autor modell") {
       // Seit dem Wegfall von Hermes3/Qwen3 gibt es nur noch Mistral (siehe
@@ -289,10 +277,6 @@ export function rahmenFelderAusBody(body: string): RahmenFelder {
     const roh = bullets.find((b) => vereinfacht(b.label).includes("jugendschutz"));
     if (roh && roh.wert) unbekannt.push(`Jugendschutz-Stufe: ${roh.wert}`);
   }
-  if (!fortsetzungGefunden) {
-    const roh = bullets.find((b) => vereinfacht(b.label).includes("automatische fortsetzung"));
-    if (roh && roh.wert) unbekannt.push(`Automatische Fortsetzung: ${roh.wert}`);
-  }
   if (!tempusGefunden) {
     const roh = bullets.find((b) => vereinfacht(b.label) === "tempus");
     if (roh && roh.wert) unbekannt.push(`Tempus: ${roh.wert}`);
@@ -304,7 +288,6 @@ export function rahmenFelderAusBody(body: string): RahmenFelder {
 
 export function rahmenBodyAusFelder(felder: RahmenFelder): string {
   const stufeText = { voll: "Voll", angedeutet: "Angedeutet", jugendfrei: "Jugendfrei" }[felder.jugendschutzStufe];
-  const fortsetzungText = { ein: "Ein", aus: "Aus" }[felder.automatischeFortsetzung];
   const tempusText = { vergangenheitsform: "Vergangenheitsform", praesens: "Präsens" }[felder.tempus];
   const zeilen = [
     `*   **Zeitangabe:** ${felder.zeitangabe.trim()}`,
@@ -317,7 +300,6 @@ export function rahmenBodyAusFelder(felder: RahmenFelder): string {
     `*   **Tonlage:** ${felder.tonlage.trim()}`,
     `*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: ${stufeText}`,
     `*   **Autor-Modell:** Autor-Modell: Mistral`,
-    `*   **Automatische Fortsetzung:** Automatische Fortsetzung: ${fortsetzungText}`,
   );
   if (felder.weitereAngaben.trim()) {
     zeilen.push(...felder.weitereAngaben.trim().split("\n").map((z) => `*   ${z.trim()}`));

@@ -438,6 +438,8 @@ tatsächlich erzählter Zeitspanne erkennen kann.
 
 ### 5.5 Automatische Fortsetzung bei zu kurzen Kapiteln (Opt-in, Standard Aus)
 
+> **Stand 2026-11-17:** Die GUI (Backend/Frontend) hat keine automatische Fortsetzung mehr. Im Live-Test (10 Kapitel) erzählte der Autor das Kapitel dabei von vorn neu, statt es weiterzuschreiben, das Ergebnis war eine umformulierte Doppelung. Der Gerüst-Eintrag „Automatische Fortsetzung" wird nicht mehr ausgewertet. Dieser Abschnitt beschreibt nur noch das alte CLI-Skript `pre-GUI/novelle.py`.
+
 **Wichtige Verhaltensänderung gegenüber früheren Versionen:** Die
 automatische Fortsetzung lief ursprünglich unbedingt bei jedem zu kurzen
 Kapitel. Sie ist jetzt **standardmäßig deaktiviert** und muss im Geruest

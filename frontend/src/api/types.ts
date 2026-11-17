@@ -53,7 +53,6 @@ export interface ProjektDetail {
   jahr: string | null;
   jugendschutz_stufe: string | null;
   autor_modell: string | null;
-  automatische_fortsetzung: boolean | null;
   letztes_geplantes_kapitel: number | null;
   kapitelplan: Record<number, number>;
 }

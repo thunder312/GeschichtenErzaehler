@@ -21,7 +21,7 @@ Aufteilung der Arbeit:
   app/core/analysator.py:geruest_zusammenbauen und
   frontend/src/utils/geruestVorlage.ts:leeresGeruestSkelett). Nur so sind die
   wörtlichen Pflicht-Marker garantiert, auf die app/core/geruest.py angewiesen
-  ist ("Jahr", "Jugendschutz-Stufe:", "Automatische Fortsetzung:").
+  ist ("Jahr", "Jugendschutz-Stufe:").
 - Das Kapitelplan-Bullet-Format ist 1:1 identisch zu
   frontend/src/utils/kapitelplan.ts:kapitelBlockSerialisieren bzw.
   app/core/analysator.py:kapitel_block_bauen, damit das Ergebnis im
@@ -618,8 +618,7 @@ def geruest_zusammenbauen(rb: Randbedingungen, antwort: KiGeruestAntwortLLM,
         "*   **Erzählperspektive:** Dritte Person\n"
         "*   **Tempus:** Vergangenheitsform\n"
         f"*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: {stufe}\n"
-        "*   **Autor-Modell:** Autor-Modell: Mistral\n"
-        "*   **Automatische Fortsetzung:** Automatische Fortsetzung: Aus",
+        "*   **Autor-Modell:** Autor-Modell: Mistral",
         f"## Titel\n{titel}",
         f"## Figuren\n{_figuren_block(rb.figuren)}",
         f"## Konflikt\n{konflikt}",

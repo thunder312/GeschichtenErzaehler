@@ -135,21 +135,19 @@ def test_geruest_zusammenbauen_ohne_offene_punkte_haengt_hinten_an():
 def test_geruest_zusammenbauen_ergaenzt_fehlende_literal_marker_im_rahmen():
     """Regression (2026-08-21, Live-Test): die Synthese uebernahm das
     Rahmen-Format der Epoche-Persona woertlich als EINE Kommaliste ('...,
-    Jugendfrei, Automatische Fortsetzung (Ein)') statt der fuer
-    geruest.py:jugendschutz_stufe_erkennen()/automatische_fortsetzung_
-    aktiviert() noetigen eigenen Zeilen - ohne Nachbesserung waere die
+    Jugendfrei') statt der fuer
+    geruest.py:jugendschutz_stufe_erkennen() noetigen eigenen Zeilen - ohne Nachbesserung waere die
     Geschichte faelschlich als "voll" (statt "jugendfrei") explizit
     markiert worden."""
     synthese = (
         "# STORY-GERUEST\n\n## Rahmen\n"
         "Jahr (nicht spezifiziert), Deck des Schiffes, Er-Perspektive, Präsens, dramatisch, "
-        "Jugendfrei, Automatische Fortsetzung (Ein)\n\n"
+        "Jugendfrei\n\n"
         "## Titel\nSturm über der Meerjungfer\n\n"
         "## Offene Punkte\nNoch nichts.\n"
     )
     ergebnis = an.geruest_zusammenbauen(synthese, "*   **Kapitel eins: Test**")
     assert "Jugendschutz-Stufe: Jugendfrei" in ergebnis
-    assert "Automatische Fortsetzung: Ein" in ergebnis
     # Die Ergaenzung muss VOR "## Titel" stehen (also innerhalb von "##
     # Rahmen"), nicht irgendwo im Dokument.
     assert ergebnis.index("Jugendschutz-Stufe: Jugendfrei") < ergebnis.index("## Titel")
@@ -159,8 +157,7 @@ def test_geruest_zusammenbauen_laesst_bereits_korrektes_rahmen_unangetastet():
     synthese = (
         "# STORY-GERUEST\n\n## Rahmen\n"
         "*   **Zeitangabe:** Jahr: 1815\n"
-        "*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: Angedeutet\n"
-        "*   **Automatische Fortsetzung:** Automatische Fortsetzung: Aus\n\n"
+        "*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: Angedeutet\n\n"
         "## Titel\nX\n\n## Offene Punkte\n"
     )
     ergebnis = an.geruest_zusammenbauen(synthese, "*   **Kapitel eins: Test**")
@@ -171,7 +168,6 @@ def test_geruest_zusammenbauen_laesst_bereits_korrektes_rahmen_unangetastet():
     # darf das NICHT noch ein drittes Mal ergaenzen, da der literale Marker
     # bereits vorhanden ist.
     assert rahmen_abschnitt.count("Jugendschutz-Stufe:") == 2
-    assert rahmen_abschnitt.count("Automatische Fortsetzung:") == 2
     assert "Jugendschutz-Stufe: Angedeutet" in rahmen_abschnitt
 
 
@@ -519,7 +515,7 @@ def test_rahmen_aufbauen_zeitangabe_nur_jahr_und_fakten_gewinnen():
     assert "*   **Ort:** Hogwarts und London" in zeilen
     assert "*   **Tempus:** Vergangenheitsform" in zeilen  # Zaehlung (Praeteritum) schlaegt KI-"Praesens"
     assert "*   **Jugendschutz-Stufe:** Jugendschutz-Stufe: Voll" in zeilen
-    assert "*   **Automatische Fortsetzung:** Automatische Fortsetzung: Aus" in zeilen
+    assert not any("Automatische Fortsetzung" in z for z in zeilen)  # Feld entfaellt seit 2026-11-17
     assert rahmen.count("Jugendschutz-Stufe:") == 2  # genau EIN Eintrag, nicht doppelt
     assert "unbekannt" not in rahmen and "Jahreszeit" not in rahmen
     assert "## Titel\nEin Titel" in ergebnis  # Rest bleibt unangetastet
@@ -530,7 +526,7 @@ def test_rahmen_aufbauen_zeitangabe_nur_jahr_und_fakten_gewinnen():
 def test_rahmen_aufbauen_uebernimmt_vierstelliges_jahr_und_korrigiert_perspektive():
     geruest = (
         "## Rahmen\nJahr: um 1815 herum, Ort: Bath, Jahreszeit: Frühling, Erzählperspektive: Dritte Person, "
-        "Tempus: Präteritum, Tonlage: ironisch, Jugendschutz-Stufe: Voll, Automatische Fortsetzung: Ein\n\n## Titel\nX\n"
+        "Tempus: Präteritum, Tonlage: ironisch, Jugendschutz-Stufe: Voll\n\n## Titel\nX\n"
     )
     fakten = {"jugendschutz": "Jugendfrei", "perspektive": "erste Person", "tempus": None}
     ergebnis = an.rahmen_aufbauen(geruest, fakten)
@@ -539,7 +535,7 @@ def test_rahmen_aufbauen_uebernimmt_vierstelliges_jahr_und_korrigiert_perspektiv
     assert "*   **Erzählperspektive:** Ich-Erzähler (erste Person)" in ergebnis
     assert "*   **Tempus:** Vergangenheitsform" in ergebnis
     assert "Jugendschutz-Stufe: Jugendfrei" in ergebnis
-    assert "Automatische Fortsetzung: Ein" in ergebnis
+    assert "Automatische Fortsetzung" not in ergebnis
     from app.core import geruest as g
     assert g.jahr_erkennen(ergebnis) == "1815"
 

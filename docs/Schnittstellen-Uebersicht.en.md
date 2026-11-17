@@ -442,6 +442,8 @@ between the planned and the actually narrated time span.
 
 ### 5.5 Automatic continuation for chapters that are too short (opt-in, default off)
 
+> **As of 2026-11-17:** The GUI (backend/frontend) no longer has automatic continuation. In a live test (10 chapters) the author retold the chapter from the beginning instead of continuing it, producing a reworded duplicate. The "Automatische Fortsetzung" framework entry is no longer evaluated. This section now only describes the old CLI script `pre-GUI/novelle.py`.
+
 **Important behavior change compared to earlier versions:** automatic
 continuation originally ran unconditionally for every chapter that was too
 short. It is now **disabled by default** and must be deliberately turned on

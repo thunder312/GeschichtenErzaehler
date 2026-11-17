@@ -82,14 +82,13 @@ mitgeschickt). Regeln dabei:
 - WICHTIG zum Abschnitt "## Rahmen": Auch wenn die vorgegebene Struktur die
   Rahmen-Angaben nur als EINE mit Kommas getrennte Aufzählung zeigt (z.B.
   "Jahr (vierstellig), Ort, ..., Jugendschutz-Stufe (Voll/Angedeutet/
-  Jugendfrei), Automatische Fortsetzung (Ein/Aus)"), MÜSSEN die
+  Jugendfrei)"), MÜSSEN die
   Zeitangabe (nur eine vierstellige Jahreszahl, wenn das Jahr im Text eindeutig
   genannt oder sicher ableitbar ist, sonst LEER lassen - niemals eine Beschreibung
-  wie "unbekannt" oder "Sommer"), Jugendschutz-Stufe und die Automatische Fortsetzung trotzdem als EIGENE,
+  wie "unbekannt" oder "Sommer"), und die Jugendschutz-Stufe trotzdem als EIGENE,
   wörtliche Zeilen ausgegeben werden, GENAU in diesem Format (sonst kann ein
   nachgelagertes Skript sie nicht auslesen):
   "Jugendschutz-Stufe: Voll" (oder "Angedeutet" oder "Jugendfrei")
-  "Automatische Fortsetzung: Aus" (oder "Ein")
   Ist aus dem Text kein Jahr ersichtlich, bleibt die Zeitangabe leer
   ("Zeitangabe:" ohne Wert) - schreibe kein "unbekannt" und keine Umschreibung.
 Antworte NUR mit dem ausgefüllten Dokument in der vorgegebenen Struktur

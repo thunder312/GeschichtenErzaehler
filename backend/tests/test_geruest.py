@@ -276,17 +276,6 @@ def test_autor_rolle_erkennen_liefert_immer_autor():
     assert g.autor_rolle_erkennen("") == "autor"
 
 
-def test_automatische_fortsetzung_default_aus():
-    assert g.automatische_fortsetzung_aktiviert(BEISPIEL_GERUEST) is False
-    assert g.automatische_fortsetzung_aktiviert("Automatische Fortsetzung: Ein") is True
-    assert g.automatische_fortsetzung_aktiviert("keine Angabe") is False
-
-
-def test_automatische_fortsetzung_bei_vom_architekten_verdoppeltem_label():
-    assert g.automatische_fortsetzung_aktiviert("Automatische Fortsetzung: Automatische Fortsetzung: Ein") is True
-    assert g.automatische_fortsetzung_aktiviert("Automatische Fortsetzung: Automatische Fortsetzung: Aus") is False
-
-
 def test_titel_erkennen_liefert_einzeiligen_titel():
     assert g.titel_erkennen(BEISPIEL_GERUEST) == "Der Markt von Rothenfeld"
 

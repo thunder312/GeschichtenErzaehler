@@ -273,18 +273,6 @@ function RahmenFelderBlock({
           </Select>
         </div>
         <div>
-          <Label>Automatische Fortsetzung</Label>
-          <Select
-            value={felder.automatischeFortsetzung}
-            onChange={(e) =>
-              feldAendern("automatischeFortsetzung", e.target.value as RahmenFelder["automatischeFortsetzung"])
-            }
-          >
-            <option value="aus">Aus (empfohlen)</option>
-            <option value="ein">Ein</option>
-          </Select>
-        </div>
-        <div>
           <Label>Autor-Modell</Label>
           <Input value="Mistral" disabled className="opacity-60" />
         </div>

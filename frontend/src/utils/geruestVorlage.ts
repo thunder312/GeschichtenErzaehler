@@ -14,8 +14,8 @@
 // stattdessen automatisch beim Oeffnen des Gerüst-Editors (siehe
 // GeruestPage.tsx), wo es erst beim tatsaechlichen Speichern validiert wird.
 //
-// Die drei woertlichen Pflicht-Marker (Jugendschutz-Stufe, Autor-Modell,
-// Automatische Fortsetzung) sind mit sinnvollen Standardwerten vorbelegt
+// Die woertlichen Pflicht-Marker (Jugendschutz-Stufe, Autor-Modell) sind mit
+// sinnvollen Standardwerten vorbelegt
 // (siehe backend/app/core/geruest.py: genau diese Werte liefern die
 // *_erkennen()-Funktionen ohnehin als Fallback, wenn das Feld fehlt oder
 // unlesbar ist - hier stehen sie nur bereits sichtbar und korrekt
@@ -65,7 +65,6 @@ ${ortZeile}
 ${tonlageZeile}
 *   **Jugendschutz-Stufe:** Jugendschutz-Stufe: Voll
 *   **Autor-Modell:** Autor-Modell: Mistral
-*   **Automatische Fortsetzung:** Automatische Fortsetzung: Aus
 
 ## Titel
 ${titelZeile}

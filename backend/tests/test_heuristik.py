@@ -184,14 +184,6 @@ def test_vorzeitige_kapitelende_abschneiden_bei_kurzem_rest_bleibt_text():
     assert findings == []
 
 
-def test_fuehrende_duplikate_entfernen_erkennt_wiederholten_absatz():
-    bisheriger_text = "Erster Absatz.\n\nZweiter Absatz, der Vorgaenger endet hier."
-    fortsetzung = "Zweiter Absatz, der Vorgaenger endet hier.\n\nDritter, neuer Absatz."
-    bereinigt, findings = h.fuehrende_duplikate_entfernen(bisheriger_text, fortsetzung)
-    assert bereinigt == "Dritter, neuer Absatz."
-    assert len(findings) == 1
-
-
 def test_interne_wiederholung_abschneiden_erkennt_schleife():
     block = "Er kuesste sie sanft.\n\nSie stoehnte leise auf."
     text = "Einleitender Absatz, der nur einmal vorkommt.\n\n" + "\n\n".join([block] * 4)

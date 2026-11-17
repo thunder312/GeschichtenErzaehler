@@ -9,10 +9,6 @@ cmd_lektorieren, cmd_stand, cmd_export, cmd_zusammenfassen,
 cmd_rechtschreibung) - Prompt-Aufbau und Reihenfolge der Nachbearbeitungs-
 Schritte sind bewusst wortgleich zum Original, damit dieselbe Geschichte in
 CLI und GUI gleich behandelt wird (siehe doc/Schnittstellen-Uebersicht.md).
-
-Automatische Fortsetzung bei zu kurzen Kapiteln (Abschnitt 5.5, siehe
-_bei_bedarf_fortsetzen) ist implementiert, siehe Bedienungsanleitung
-Abschnitt 9b.
 """
 from __future__ import annotations
 
@@ -97,32 +93,12 @@ OnEvent = Callable[[dict], Awaitable[None]]
 router = APIRouter(prefix="/api/projects", tags=["pipeline"])
 logger = logging.getLogger(__name__)
 
-# Unter dieser Schwelle (Anteil der Zielwortzahl) wird bei eingeschalteter
-# automatischer Fortsetzung weitergeschrieben, bzw. ohne Fortsetzung nur
-# gewarnt (siehe Bedienungsanleitung Abschnitt 9b).
-FORTSETZEN_SCHWELLE = 0.70
-FORTSETZEN_MAX_VERSUCHE = 3
-
-# Konservativere Sampling-Parameter NUR fuer die Fortsetzungsversuche
-# (siehe _bei_bedarf_fortsetzen), ueberschreiben die Autor-Rollen-Werte aus
-# rollen.py fuer genau diesen Aufruf (chat_stream()'s `ueberschreibe`-Param).
-# Grund: Die Architekten-Persona selbst warnt bei dieser Option ausdruecklich
-# ("Frage 4b" in app/core/epoche.py), dass automatische Fortsetzung haeufig
-# zu sinnfreien/widerspruechlichen Texten fuehrt, weil das Modell "auf
-# Krampf" auf die Zielwortzahl hinschreibt statt die Szene organisch zu
-# Ende zu erzaehlen. Niedrigere temperature/top_p und ein enger top_k halten
-# das Modell naeher an der wahrscheinlichsten Fortsetzung statt an einer
-# freien, abschweifenden Erfindung; der leicht hoehere repeat_penalty wirkt
-# zusaetzlich den formelhaften Wiederholungsschleifen entgegen, die gerade
-# bei mehreren Fortsetzungsversuchen hintereinander beobachtet wurden (siehe
-# heuristik.py:interne_wiederholung_abschneiden als bestehendes Sicherheits-
-# netz dagegen).
-FORTSETZEN_OPTIONEN_UEBERSCHREIBE = {
-    "temperature": 0.45,
-    "top_p": 0.85,
-    "top_k": 40,
-    "repeat_penalty": 1.15,
-}
+# Unter dieser Schwelle (Anteil der Zielwortzahl) meldet die Nachbearbeitung
+# einen "zu_kurz"-Hinweis. Eine automatische Fortsetzung gibt es bewusst nicht
+# mehr: Der Autor erzaehlte das Kapitel dabei von vorn neu statt weiterzu-
+# schreiben (Live-Test 2026-11-17, 10 Kapitel), das Ergebnis war eine
+# umformulierte Doppelung.
+ZU_KURZ_SCHWELLE = 0.70
 
 
 async def _sammle_stream(
@@ -524,102 +500,6 @@ def _autor_system_prompt(projekt_root: Path) -> str:
         f"Handlungen aus den Ausschnitten - dafür gelten ausschließlich "
         f"Geruest und Stand.\n\n{stilproben}"
     )
-
-
-async def _bei_bedarf_fortsetzen(
-    on_event: OnEvent, settings: Settings, base_url: str, projekt_root: Path, n: int, text: str,
-    ziel: int, geruest_text: str, vorher: str, stufe: str, zusatzhinweis: str,
-    autor_rolle: str,
-) -> tuple[str, list[h.Finding]]:
-    """Lässt den Autor nahtlos weiterschreiben, wenn ein Kapitel deutlich zu
-    kurz ausfällt - portiert aus pre-GUI/novelle.py:_bei_bedarf_fortsetzen
-    (siehe Bedienungsanleitung Abschnitt 9b). `on_event` liefert Fortschritt
-    entweder an eine offene WebSocket (interaktives Schreiben) oder ins
-    Status-Log des Automatikmodus (siehe _kapitel_schreiben_kern). Nur
-    aktiv, wenn 'Automatische Fortsetzung: Ein' im Geruest steht."""
-    findings: list[h.Finding] = []
-    versuch = 0
-    aktueller_block = g.kapitel_block_erkennen(geruest_text, n)
-    aktueller_hinweis = (
-        f"\n\n=== NUR DIESES KAPITEL FORTSETZEN (Kapitel {n}) ===\n{aktueller_block}\n\n"
-        f"Bleibe ausschließlich in der oben für DIESES Kapitel beschriebenen "
-        f"Stufe der Liebeshandlung. Erfinde KEINE neue Szene und springe zu "
-        f"KEINEM anderen Beziehungsstand (z.B. Heirat, körperliche Vereinigung "
-        f"oder ein gemeinsames Erwachen als Paar), auch wenn ein späteres "
-        f"Kapitel im Gesamtplan das vorsieht - das gehört nicht hierher. "
-        f"Führe exakt die laufende Szene fort."
-        if aktueller_block else ""
-    )
-    zusatz_block = (
-        f"\n\n=== ZUSÄTZLICHER HINWEIS FÜR DIESEN VERSUCH ===\n{zusatzhinweis}\n"
-        f"Dieser Hinweis gilt nur für diesen einen Schreibversuch und hat "
-        f"Vorrang, falls er einem Detail des Geruests widerspricht."
-        if zusatzhinweis else ""
-    )
-
-    while woerter(text) < ziel * FORTSETZEN_SCHWELLE and versuch < FORTSETZEN_MAX_VERSUCHE:
-        versuch += 1
-        fehlend = ziel - woerter(text)
-        # Nur das Ende als Anschlusspunkt mitgeben, nicht den ganzen Text
-        # erneut - spart Kontext und verhindert, dass der Autor von vorn
-        # beginnt.
-        anschluss = text[-600:]
-
-        await on_event({
-            "phase": "autor_fortsetzung", "typ": "start",
-            "versuch": versuch, "max_versuche": FORTSETZEN_MAX_VERSUCHE,
-            "woerter": woerter(text), "ziel_woerter": ziel,
-        })
-
-        teile: list[str] = []
-        async for event in chat_stream(
-            base_url, autor_rolle, _autor_system_prompt(projekt_root),
-            f"=== STORY-GERUEST ===\n{geruest_text}\n\n"
-            f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}\n\n"
-            f"=== BISHERIGER TEXT DIESES KAPITELS (Ende) ===\n...{anschluss}\n\n"
-            f"=== AUFTRAG ===\n"
-            f"Der obige Text ist noch nicht zu Ende. Schreibe NAHTLOS weiter, "
-            f"genau ab der letzten Zeile, ohne sie zu wiederholen und ohne "
-            f"neu zu beginnen. Führe die Szene tatsächlich aus, statt sie "
-            f"nur anzudeuten oder abzukürzen. Noch etwa {fehlend} Wörter, "
-            f"bis das Kapitel gemäß Geruest inhaltlich abgeschlossen ist. "
-            f"Gib ausschließlich die Fortsetzung aus, keine Wiederholung "
-            f"des bisherigen Textes. Schreibe ausschließlich auf Deutsch, "
-            f"auch wenn im bisherigen Text ein anderer Sprachanteil "
-            f"vorkommen sollte.\n\n"
-            f"{STUFE_DIREKTIVEN[stufe]}{aktueller_hinweis}{zusatz_block}",
-            ueberschreibe=FORTSETZEN_OPTIONEN_UEBERSCHREIBE,
-            modell_override=rollen_modell_override(settings, autor_rolle),
-        ):
-            if event.typ == "error":
-                raise OllamaFehler(event.text)
-            if event.typ in ("thinking", "content"):
-                if event.typ == "content":
-                    teile.append(event.text)
-                await on_event({"phase": "autor_fortsetzung", "typ": event.typ, "text": event.text})
-            if event.typ == "done":
-                await on_event({"phase": "autor_fortsetzung", "typ": "done", "versuch": versuch})
-
-        fortsetzung = h.meta_zeilen_entfernen("".join(teile).strip())
-        fortsetzung, dup_findings = h.fuehrende_duplikate_entfernen(text, fortsetzung)
-        findings += dup_findings
-        text = text.rstrip() + "\n\n" + fortsetzung.strip()
-        text, findings_neustart = h.kapitel_neustart_abschneiden(text)
-        text, findings_ende = h.vorzeitige_kapitelende_abschneiden(text)
-        text, findings_wiederholung = h.interne_wiederholung_abschneiden(text)
-        text, findings_block = h.wiederholten_absatzblock_ausschneiden(text)
-        findings += findings_neustart + findings_ende + findings_wiederholung + findings_block
-
-    if woerter(text) < ziel * FORTSETZEN_SCHWELLE:
-        findings.append(h.Finding(
-            "zu_kurz",
-            f"Auch nach {versuch} Fortsetzungsversuchen bleibt Kapitel {n} "
-            f"kurz ({woerter(text)} von {ziel} Wörtern). Persona oder "
-            f"Gerüststruktur prüfen, statt weiter automatisch zu versuchen.",
-            schwere="info",
-        ))
-
-    return text, findings
 
 
 # Zielgroesse fuer die Satzbau-Abschnitte (siehe _text_in_abschnitte_teilen)
@@ -1118,18 +998,11 @@ async def _kapitel_schreiben_kern(
             f"oder Token-Limit erreicht. Neu schreiben oder fortsetzen.",
         ))
 
-    if ziel and g.automatische_fortsetzung_aktiviert(geruest_text):
-        text, findings_fortsetzung = await _bei_bedarf_fortsetzen(
-            on_event, settings, base_url, projekt_root, n, text, ziel,
-            geruest_text, vorher, stufe, zusatzhinweis, autor_rolle,
-        )
-        findings += findings_fortsetzung
-    elif ziel and woerter(text) < ziel * FORTSETZEN_SCHWELLE:
+    if ziel and woerter(text) < ziel * ZU_KURZ_SCHWELLE:
         findings.append(h.Finding(
             "zu_kurz",
             f"Kapitel {n} liegt bei {woerter(text)} von {ziel} Wörtern "
-            f"({woerter(text)/ziel:.0%}). Automatische Fortsetzung ist "
-            f"deaktiviert - Kapitel bleibt so, wie es ist.",
+            f"({woerter(text)/ziel:.0%}).",
             schwere="info",
         ))
 
@@ -1298,15 +1171,13 @@ def _automatik_log_zeile(payload: dict) -> str | None:
         if grund and grund != "stop":
             zeile += f" ⚠ Ollama-Abbruchgrund: {grund}."
         return zeile
-    if phase == "autor_fortsetzung" and typ == "start":
-        return f"Kapitel zu kurz, Fortsetzungsversuch {payload.get('versuch')}/{payload.get('max_versuche')}..."
     if phase == "nachbearbeitung" and typ == "done":
         findings = payload.get("findings") or []
         if not findings:
             return "Nachbearbeitung fertig (keine Hinweise)."
         # Vorher nur eine inhaltsleere Zaehlung ("N Hinweis(e)") - der Text
         # jedes Hinweises (u.a. "zu_kurz": Kapitel X liegt bei Y von Z
-        # Woertern, Automatische Fortsetzung deaktiviert) ging dadurch im
+        # Woertern) ging dadurch im
         # Automatikmodus komplett verloren, weil hier niemand live zuschaut
         # wie beim interaktiven Schreiben (siehe gleicher Vorfall wie oben).
         hinweise = " | ".join(f"{f.get('code')}: {f.get('meldung')}" for f in findings)
@@ -1476,10 +1347,10 @@ def _automatik_on_event(status: dict, projekt_root: Path) -> OnEvent:
         # abgebrochen. Ersetzt dieselbe Log-Zeile per gemerktem Index statt bei
         # jedem Chunk eine neue anzuhaengen, damit das Log nicht mit hunderten
         # Zwischenstaenden vollrauscht.
-        if phase in ("autor", "autor_fortsetzung") and typ == "start":
+        if phase == "autor" and typ == "start":
             fortschritt.update(teile=[], letzte_zeit=time.time(), start_zeit=time.time(), log_index=None)
             status["aktueller_text"] = ""
-        elif phase in ("autor", "autor_fortsetzung") and typ == "content":
+        elif phase == "autor" and typ == "content":
             fortschritt["teile"].append(payload.get("text") or "")
             jetzt = time.time()
             if jetzt - fortschritt["letzte_zeit"] >= AUTOMATIK_FORTSCHRITT_INTERVALL_SEK:
@@ -1499,7 +1370,7 @@ def _automatik_on_event(status: dict, projekt_root: Path) -> OnEvent:
                 status["aktueller_text"] = gesamter_text
                 _automatik_status_schreiben(status, projekt_root)
             return
-        elif phase in ("autor", "autor_fortsetzung") and typ == "done":
+        elif phase == "autor" and typ == "done":
             fortschritt["log_index"] = None
             # Letzter Sync: Chunks zwischen dem letzten Throttle-Tick und dem
             # Ende der Antwort fehlten sonst im "Autor"-Fenster.
