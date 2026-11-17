@@ -44,3 +44,20 @@ def test_geruest_formulierung_wird_erkannt():
     assert h.geruest_formulierungen_pruefen(text, block)
     assert not h.geruest_formulierungen_pruefen("Ganz anderer Text hier.", block)
     assert not h.geruest_formulierungen_pruefen(text, None)
+
+
+def test_geruest_fuer_autor_kuerzt_andere_kapitel():
+    kurz = pl._geruest_fuer_autor(GERUEST, 2)
+    assert "Grete arbeitet in der Küche" in kurz  # Kapitel 2 bleibt voll
+    assert "Grete liegt im Krankenquartier" not in kurz  # Kapitel 1 nur Titelzeile
+    assert "Kapitel eins: Anfang" in kurz
+
+
+def test_geruest_fuer_autor_ohne_struktur_unveraendert():
+    assert pl._geruest_fuer_autor("## Rahmen\nnichts", 1) == "## Rahmen\nnichts"
+
+
+def test_stand_ohne_ereignisliste():
+    stand = "## Zeit\nAbend\n\n## Bereits erzählte Ereignisse\n- A\n- B\n\n## Offene Fäden\n- C"
+    neu = pl._stand_ohne_ereignisliste(stand)
+    assert "- A" not in neu and "Abend" in neu and "- C" in neu

@@ -209,6 +209,31 @@ def _anschluss_block(geruest_text: str, n: int) -> str:
     return "\n".join(teile)
 
 
+def _geruest_fuer_autor(geruest_text: str, n: int) -> str:
+    """Kuerzt den Kapitelplan fuer den Autor-Prompt: nur Kapitel n voll, alle
+    anderen als Titelzeile. Der Autor-Prompt (Persona ~27k Zeichen + Geruest +
+    Stand + Chronik) sprengte sonst num_ctx=16384 - Ollama schneidet dann den
+    ANFANG (die Persona) ab und die Ausgabe bricht vorzeitig ab. Was vom
+    Vorkapitel zaehlt, steht im Anschluss-Block, was schon erzaehlt wurde, in
+    der Chronik. Findet sich keine Kapitelstruktur, bleibt alles unveraendert."""
+    kuerzer = geruest_text
+    for k in sorted(g.kapitelplan_erkennen(geruest_text)):
+        if k == n:
+            continue
+        block = g.kapitel_block_erkennen(geruest_text, k)
+        if not block or block not in kuerzer:
+            continue
+        kuerzer = kuerzer.replace(block, block.splitlines()[0].rstrip(), 1)
+    return kuerzer
+
+
+def _stand_ohne_ereignisliste(stand: str) -> str:
+    """Entfernt '## Bereits erzaehlte Ereignisse' aus dem Stand (steht stattdessen
+    in der Chronik), um Prompt-Platz zu sparen."""
+    return re.sub(r"^## Bereits erzählte Ereignisse\s*\n.*?(?=^## |\Z)", "", stand,
+                  flags=re.MULTILINE | re.DOTALL).rstrip()
+
+
 def _ohne_eigene_duplikate(eintraege: list, schluessel: tuple[str, ...]) -> list:
     """Ein einzelner Pruefer-Aufruf wiederholt gelegentlich denselben Fund
     innerhalb der EIGENEN Antwort (z.B. wortgleiche fundstelle+vorschlag
@@ -898,8 +923,19 @@ async def _stand_ausfuehren(settings: Settings, projekt_root: Path, base_url: st
     kapiteltext = pd.lies(pd.kapitel_datei(projekt, n))
     vorher = pd.lies(pd.stand_datei(projekt, n - 1), pflicht=False,
                       ersatz="(Kein vorheriger Stand vorhanden.)")
+    # Anrede laut Geruest verbindlich mitgeben: Der Chronist erfand sonst bei
+    # jedem Paar "(Anrede: Sie)" (im Mittelalter falsch), der Kontinuitaets-
+    # Pruefer hielt sich dann an diesen falschen Stand und meldete korrekte
+    # "Ihr"-Anreden als Fehler.
+    anrede = g.anrede_abschnitt_erkennen(pd.lies(pd.geruest_datei(projekt), pflicht=False, ersatz=""))
+    anrede_block = (
+        "=== ANREDE-KONVENTIONEN (verbindlich laut Geruest) ===\n"
+        "Führe die Anrede je Figurenpaar im Abschnitt Beziehungen GENAU so, "
+        "wie hier festgelegt. Erfinde keine eigene Anredeform.\n"
+        f"{anrede}\n\n" if anrede else ""
+    )
     stand_prompt = (
-        f"=== BISHERIGER STAND ===\n{vorher}\n\n=== KAPITEL {n} ===\n{kapiteltext}\n\n"
+        f"=== BISHERIGER STAND ===\n{vorher}\n\n{anrede_block}=== KAPITEL {n} ===\n{kapiteltext}\n\n"
         f"=== AUFTRAG ===\nAktualisiere den Stand auf Kapitel {n}."
     )
     text, meta = await _sammle_stream(
@@ -1024,9 +1060,11 @@ async def _kapitel_schreiben_kern(
     )
     anschluss = _anschluss_block(geruest_text, n)
     anschluss_block = f"{anschluss}\n\n" if anschluss else ""
+    geruest_prompt = _geruest_fuer_autor(geruest_text, n)
+    stand_prompt = _stand_ohne_ereignisliste(vorher) if chronik else vorher
     user_prompt = (
-        f"=== STORY-GERUEST ===\n{geruest_text}\n\n"
-        f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}\n\n"
+        f"=== STORY-GERUEST ===\n{geruest_prompt}\n\n"
+        f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{stand_prompt}\n\n"
         f"{chronik_block}{anschluss_block}"
         f"=== AUFTRAG ===\nSchreibe Kapitel {n}. {zielsatz}\n"
         f"Gib ausschließlich den Kapiteltext aus.\n\n"
@@ -1038,6 +1076,7 @@ async def _kapitel_schreiben_kern(
         "phase": "autor", "typ": "start",
         "modell": ROLLEN[autor_rolle]["modell"], "ziel_woerter": ziel,
     })
+    autor_meta: dict = {}
     async for event in chat_stream(
         base_url, autor_rolle, _autor_system_prompt(projekt_root), user_prompt,
         modell_override=rollen_modell_override(settings, autor_rolle),
@@ -1048,6 +1087,7 @@ async def _kapitel_schreiben_kern(
             teile.append(event.text) if event.typ == "content" else None
             await on_event({"phase": "autor", "typ": event.typ, "text": event.text})
         if event.typ == "done":
+            autor_meta = event.meta
             await on_event({"phase": "autor", "typ": "done", "meta": event.meta})
 
     text = "".join(teile).strip()
@@ -1067,6 +1107,16 @@ async def _kapitel_schreiben_kern(
         findings_ueberschrift + findings_markdown + findings_neustart
         + findings_ende + findings_wiederholung + findings_block
     )
+    if autor_meta.get("done_reason") == "length":
+        opt = ROLLEN[autor_rolle]["optionen"]
+        findings.append(h.Finding(
+            "autor_abgebrochen",
+            f"Die Autor-Ausgabe wurde abgebrochen ({autor_meta.get('token', '?')} Token "
+            f"geschrieben, Prompt {autor_meta.get('prompt_token', '?')} Token, "
+            f"num_ctx {opt.get('num_ctx')}, num_predict {opt.get('num_predict')}). "
+            f"Das Kapitel endet vermutlich mitten im Text - Kontextfenster zu knapp "
+            f"oder Token-Limit erreicht. Neu schreiben oder fortsetzen.",
+        ))
 
     if ziel and g.automatische_fortsetzung_aktiviert(geruest_text):
         text, findings_fortsetzung = await _bei_bedarf_fortsetzen(

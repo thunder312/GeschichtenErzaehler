@@ -122,6 +122,7 @@ async def chat_stream(
                         rate = anzahl / dauer if dauer else 0
                         yield ChatEvent("done", text="".join(teile).strip(), meta={
                             "token": anzahl,
+                            "prompt_token": stueck.get("prompt_eval_count", 0),
                             "sekunden": round(time.time() - start, 1),
                             "token_pro_sekunde": round(rate, 1),
                             "done_reason": stueck.get("done_reason", ""),
