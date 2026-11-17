@@ -7,21 +7,26 @@
 # Port-Zuordnung:  Strato 127.0.0.1:18331  ->  PC 127.0.0.1:11434 (Ollama)
 #                  Strato 127.0.0.1:18332  ->  PC 127.0.0.1:7862  (Steuer-Dienst,
 #                  "KI starten & Modelle scannen", siehe pc/steuerung-dienst.ps1)
-# Beide Ports MÜSSEN auf Strato im "Match User tunnel"-Block bei PermitOpen
-# stehen, sonst bricht der Tunnel wegen ExitOnForwardFailure sofort ab. Fehlt
-# nur 18332, fällt das Skript nach dem ersten Fehlschlag auf den reinen
-# Ollama-Tunnel zurück (Log: "ohne Steuer-Dienst"), damit die KI weiter geht.
+#                  Strato 127.0.0.1:18333  ->  PC 127.0.0.1:7860  (sd-server, FLUX)
+#                  Strato 127.0.0.1:18334  ->  PC 127.0.0.1:7861  (sd-server-pony)
+# Alle Ports MÜSSEN auf Strato im "Match User tunnel"-Block bei PermitOpen
+# stehen, sonst bricht der Tunnel wegen ExitOnForwardFailure sofort ab. Fehlen
+# Ports, fällt das Skript stufenweise zurück, damit die KI weiter geht:
+#   Stufe 0 alles | Stufe 1 ohne Bild-KI (18333/18334) | Stufe 2 nur Ollama
+# (Log: "Stufe N"). Der Container-Port muss nicht laufen - der Tunnel steht
+# trotzdem; Bild-Anfragen scheitern dann nur, bis die Bild-KI gestartet ist.
 
 $ssh = "$env:SystemRoot\System32\OpenSSH\ssh.exe"
 $key = "$env:USERPROFILE\.ssh\strato_tunnel_pc"
 $log = "$env:LOCALAPPDATA\strato-tunnel-pc.log"
 
-$mitSteuerung = $true
+$stufe = 0
 
 while ($true) {
     $weiterleitungen = @("-R", "18331:127.0.0.1:11434")
-    if ($mitSteuerung) { $weiterleitungen += @("-R", "18332:127.0.0.1:7862") }
-    "$(Get-Date -Format s) Tunnel startet" + $(if ($mitSteuerung) { "" } else { " (ohne Steuer-Dienst)" }) | Add-Content $log
+    if ($stufe -le 1) { $weiterleitungen += @("-R", "18332:127.0.0.1:7862") }
+    if ($stufe -eq 0) { $weiterleitungen += @("-R", "18333:127.0.0.1:7860", "-R", "18334:127.0.0.1:7861") }
+    "$(Get-Date -Format s) Tunnel startet (Stufe $stufe)" | Add-Content $log
     $start = Get-Date
     $zeilen = @(& $ssh -N `
         -o ExitOnForwardFailure=yes `
@@ -34,10 +39,10 @@ while ($true) {
         tunnel@82.165.153.177 2>&1)
     $zeilen | Add-Content $log
     # Schlug sofort ein Port-Forwarding fehl, fehlt auf Strato vermutlich
-    # PermitOpen für 18332 -> ab jetzt nur noch Ollama weiterleiten.
-    if ($mitSteuerung -and ((Get-Date) - $start).TotalSeconds -lt 20 -and ($zeilen -match "forwarding failed")) {
-        $mitSteuerung = $false
-        "$(Get-Date -Format s) Port 18332 abgelehnt (PermitOpen auf Strato fehlt?) - weiter ohne Steuer-Dienst" | Add-Content $log
+    # PermitOpen für einen der neuen Ports -> eine Stufe weniger weiterleiten.
+    if ($stufe -lt 2 -and ((Get-Date) - $start).TotalSeconds -lt 20 -and ($zeilen -match "forwarding failed")) {
+        $stufe++
+        "$(Get-Date -Format s) Port-Forwarding abgelehnt (PermitOpen auf Strato fehlt?) - weiter mit Stufe $stufe" | Add-Content $log
     }
     "$(Get-Date -Format s) Tunnel beendet (Exit $LASTEXITCODE), Neustart in 5 s" | Add-Content $log
     Start-Sleep -Seconds 5

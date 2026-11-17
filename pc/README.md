@@ -119,6 +119,21 @@ Entfernen: `Unregister-ScheduledTask -TaskName "Strato-Tunnel PC"`.
 `direct`, Host `http://127.0.0.1:18331`, testen. Beim Schreiben dieses Ziel
 statt `Athene (Tunnel)` wählen.
 
+## Bild-KI (Titelbild) auf dem PC nutzen
+
+Die Titelbild-Erzeugung wählt ihr Ziel unter „Bild-KI-Ziel“; angeboten werden nur KI-Ziele mit eingetragenem
+Bild-Port (Tab „KI-Ziele“, Felder FLUX-Port / Pony-Port). Für den PC:
+
+- **Dev (`PC (lokal)`):** FLUX-Port `7860`, Pony-Port `7861` eintragen (direkter Zugriff auf die Container).
+- **Prod (`PC (Tunnel)`):** `strato-tunnel.ps1` leitet zusätzlich Strato `18333 -> PC 7860` (FLUX) und
+  `18334 -> PC 7861` (Pony) weiter. Dafür auf Strato in der `PermitOpen`-Zeile (`Match User tunnel`)
+  `localhost:18333 localhost:18334` ergänzen, `sudo sshd -t && sudo systemctl reload ssh`, die Aufgabe
+  „Strato-Tunnel PC“ neu starten (Log zeigt `Stufe 0`), dann im Tab „KI-Ziele“ beim Ziel `PC (Tunnel)`
+  FLUX-Port `18333` und Pony-Port `18334` eintragen. Fehlt die PermitOpen-Ergänzung, läuft der Tunnel
+  automatisch ohne Bild-Ports weiter (`Stufe 1`).
+- Mistral und eine FLUX-Bild-KI passen nicht gleichzeitig in 16 GB VRAM: mit dem Steuer-Dienst fragt die App
+  vor dem Schreiben bzw. Bild-Start, ob laufende Container gestoppt/gestartet werden sollen.
+
 ## Knopf „KI starten & Modelle scannen“ (Steuer-Dienst)
 
 In den Einstellungen gibt es pro KI-Ziel (Tab „KI-Ziele“ und bei der
