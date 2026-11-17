@@ -41,6 +41,10 @@ def stand_datei(projekt: Path, n: int) -> Path:
     return projekt / f"stand_{n:02d}.md"
 
 
+def chronik_datei(projekt: Path) -> Path:
+    return projekt / "chronik.md"
+
+
 def befunde_datei(projekt: Path, n: int) -> Path:
     return projekt / f"befunde_{n:02d}.json"
 

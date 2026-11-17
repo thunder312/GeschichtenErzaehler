@@ -731,7 +731,40 @@ def wiederholten_absatzblock_ausschneiden(text: str, min_fenster: int = 2, max_f
     return text, []
 
 
-def alle_nachbearbeitungs_checks(text: str, geruest: str, stufe: str, stand: str = "") -> list[Finding]:
+def _wort_folgen(text: str, laenge: int) -> dict[tuple[str, ...], str]:
+    liste = re.findall(r"[\wäöüß-]+", text.lower())
+    return {
+        tuple(liste[i:i + laenge]): " ".join(liste[i:i + laenge])
+        for i in range(len(liste) - laenge + 1)
+    }
+
+
+def geruest_formulierungen_pruefen(text: str, kapitel_block: str | None, laenge: int = 6) -> list[Finding]:
+    """Findet woertlich uebernommene Planungs-Formulierungen: Die Felder des
+    Kapitelplans (Ereignis, Stand der Liebeshandlung, Zustand am Kapitelende)
+    sind Stichpunkt-Prosa fuer den Autor und gehoeren nicht 1:1 in den
+    Fliesstext (z.B. "repraesentiert durch die Hofstruktur, wartet geduldig
+    auf eine Entscheidung"). Gleiche Wortfolgen ab `laenge` Woertern werden
+    gemeldet; Dialog und Namen erreichen diese Laenge praktisch nie."""
+    if not kapitel_block:
+        return []
+    plan = _wort_folgen(kapitel_block, laenge)
+    treffer = [orig for folge, orig in _wort_folgen(text, laenge).items() if folge in plan]
+    if not treffer:
+        return []
+    beispiele = "; ".join('"' + b + '"' for b in treffer[:3])
+    return [Finding(
+        code="geruest_formulierung",
+        meldung=(
+            f"{len(treffer)} Wortfolge(n) (je {laenge}+ Woerter) stehen woertlich im "
+            f"Kapitelplan und wurden in den Fliesstext uebernommen, z.B. {beispiele}. "
+            f"Bitte in eigene Erzaehlsprache umschreiben."
+        ),
+    )]
+
+
+def alle_nachbearbeitungs_checks(text: str, geruest: str, stufe: str, stand: str = "",
+                                 kapitel_block: str | None = None) -> list[Finding]:
     """Buendelt alle rein lesenden Pruefungen (keine Textveraenderung), wie
     sie novelle.py am Ende von cmd_schreiben/cmd_lektorieren aufruft.
     `stand` ist der Stand nach dem vorigen Kapitel (Referenz fuer die
@@ -746,6 +779,7 @@ def alle_nachbearbeitungs_checks(text: str, geruest: str, stufe: str, stand: str
     findings += unbekannte_namen_pruefen(text, geruest, stand)
     findings += ausweichformulierungen_pruefen(text)
     findings += explizitheit_pruefen(text, stufe)
+    findings += geruest_formulierungen_pruefen(text, kapitel_block)
     return findings
 
 

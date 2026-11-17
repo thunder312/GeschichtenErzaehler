@@ -236,7 +236,7 @@ ROLLEN: dict[str, dict] = {
             "repeat_penalty": 1.0,
             "repeat_last_n": 64,
             "num_ctx": 16384,
-            "num_predict": 1024,
+            "num_predict": 4096,
             "seed": 42,
         },
     },

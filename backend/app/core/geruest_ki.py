@@ -201,9 +201,11 @@ fortlaufend nummeriert ab 1. Alle Texte auf der Sprache aus dem Feld
 
 Pro Kapitel:
 - titel: sprechender Untertitel
-- ort: ein KONKRETER, benannter Schauplatz des Settings (bei Hogwarts z.B.
-  Bibliothek, Astronomieturm, Raum der Wünsche, Große Halle, Kerker,
-  Gewächshäuser), keine vage Umschreibung wie "ein verlassener Flügel".
+- ort: ein KONKRETER, benannter Schauplatz des Settings, der zur Epoche und
+  zum Stand der Figuren passt (bei Hogwarts z.B. Bibliothek, Astronomieturm,
+  Raum der Wünsche, Große Halle, Kerker), keine vage Umschreibung wie "ein
+  verlassener Flügel". Nur Räume und Einrichtungen, die es im Setting wirklich
+  gab - nichts aus dem Beispiel übernehmen, wenn es nicht zum Setting gehört.
   Nicht zwei Kapitel hintereinander am selben Ort. Ortswechsel im Kapitel:
   "A; dann B".
 - zielwortzahl: der Wert aus "zielwortzahl_pro_kapitel", ±30 % erlaubt
@@ -244,6 +246,11 @@ Folgerichtigkeit (jeder Punkt wird vor der Ausgabe gegengeprüft):
 - Jede Figur in "anwesende_figuren" ist namentlich festgelegt (aus "figuren"
   oder neu erfunden, dann mit Stand und Rolle im Ereignis genannt) und trägt
   überall denselben Namen.
+- Nebenfiguren (Köchin, Knecht, Kammerdiener ...), die du neu erfindest,
+  bekommen eine zeit- und standesgerechte Berufsbezeichnung (im Mittelalter
+  z.B. "Köchin", nicht "Küchenmeisterin": Meisterinnentitel gab es dort für
+  Frauen nicht) und eine passende Anrede durch Höhergestellte (Gesinde wird
+  mit Vornamen und "du" angesprochen, nicht mit "Herrin"/"Ihr").
 - Wohn-, Besitz- und Standesverhältnisse sind plausibel: einfache Leute haben
   keine Gästezimmer oder Kamine, Bauern keine Bediensteten.
 - Beim Setting "Mittelalter" (und ähnlichen realen Epochen): keine Begriffe

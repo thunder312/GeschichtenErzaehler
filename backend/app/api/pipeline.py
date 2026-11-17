@@ -127,7 +127,7 @@ FORTSETZEN_OPTIONEN_UEBERSCHREIBE = {
 
 async def _sammle_stream(
     settings: Settings, base_url: str, rolle: str, system: str, user: str,
-    format: dict | str | None = None,
+    format: dict | str | None = None, ueberschreibe: dict | None = None,
 ) -> tuple[str, dict]:
     """Duenner Wrapper um app.core.ollama_client.sammle_antwort() fuer die
     reinen HTTP-Endpunkte dieses Routers: uebersetzt das dort bewusst
@@ -138,12 +138,75 @@ async def _sammle_stream(
     Admin-Modell-Override fuer die Rolle auf (Tab KI-Ziele -> Persona-Modell-
     Zuordnung, siehe app/services.py:rollen_modell_override)."""
     try:
+        zusatz = {"ueberschreibe": ueberschreibe} if ueberschreibe else {}
         return await _sammle_antwort(
             base_url, rolle, system, user, format=format,
-            modell_override=rollen_modell_override(settings, rolle),
+            modell_override=rollen_modell_override(settings, rolle), **zusatz,
         )
     except OllamaFehler as e:
         raise HTTPException(502, str(e)) from e
+
+
+CHRONIK_PERSONA = """Du bist Chronist eines Erzählprojekts und führst eine knappe Chronik.
+Fasse das Kapitel in 3 bis 6 Stichpunkten zusammen. Jeder Stichpunkt ist EIN
+abgeschlossener Handlungsschritt: wer tut was, wo, zu welcher Tageszeit. Nenne
+ausdrücklich, was eine Figur dabei NEU erfährt oder erzählt (z.B. "Grete erzählt
+William ihre Herkunft: Vater Spieler, als Einsatz verloren, Flucht, Räuber") und
+welche Tätigkeit/Szenerie die Szene prägt. Nur was im Text steht, nichts
+ergänzen. Höchstens 130 Wörter, Stichpunkte mit "- ", keine Überschrift.
+Antworte auf Deutsch."""
+
+
+def _chronik_bloecke(text: str) -> dict[int, str]:
+    bloecke: dict[int, str] = {}
+    for m in re.finditer(r"^## Kapitel (\d+)\s*\n(.*?)(?=^## Kapitel \d+|\Z)", text, re.MULTILINE | re.DOTALL):
+        bloecke[int(m.group(1))] = m.group(2).strip()
+    return bloecke
+
+
+def chronik_lesen(projekt: Path, bis_kapitel: int | None = None) -> str:
+    """Chronik der Kapitel 1..bis_kapitel als Text; leer, wenn es keine gibt."""
+    bloecke = _chronik_bloecke(pd.lies(pd.chronik_datei(projekt), pflicht=False, ersatz=""))
+    return "\n\n".join(
+        f"## Kapitel {k}\n{b}" for k, b in sorted(bloecke.items())
+        if bis_kapitel is None or k <= bis_kapitel
+    )
+
+
+def _chronik_eintrag_setzen(projekt: Path, n: int, eintrag: str) -> None:
+    """Setzt/ersetzt den Chronik-Block von Kapitel n und verwirft Bloecke
+    spaeterer Kapitel (Kapitel wurde neu geschrieben, Folgekapitel sind dann
+    ohnehin ueberholt)."""
+    bloecke = _chronik_bloecke(pd.lies(pd.chronik_datei(projekt), pflicht=False, ersatz=""))
+    bloecke = {k: b for k, b in bloecke.items() if k < n}
+    bloecke[n] = eintrag.strip()
+    pd.schreib(pd.chronik_datei(projekt), "\n\n".join(
+        f"## Kapitel {k}\n{b}" for k, b in sorted(bloecke.items())
+    ), force=True)
+
+
+def _anschluss_block(geruest_text: str, n: int) -> str:
+    """Deterministischer Anschluss an das Vorkapitel aus dem Geruest (nicht aus
+    dem vom Chronisten formulierten Stand - der schrieb 'seit Gewaechshaus-
+    Abend' ueber mehrere Kapitel fort)."""
+    if n <= 1:
+        return ""
+    vorblock = g.kapitel_block_erkennen(geruest_text, n - 1) or ""
+    m = re.search(r"Zustand am Kapitelende:\**\s*(.+)", vorblock)
+    ende = m.group(1).strip() if m else ""
+    vz = g.vergangene_zeit_fuer_kapitel_erkennen(geruest_text, n) or ""
+    teile = [f"=== ANSCHLUSS AN KAPITEL {n - 1} ==="]
+    if ende:
+        teile.append(f"Kapitel {n - 1} endete so (laut Plan): {ende}")
+    if vz:
+        teile.append(f"Vergangene Zeit seit dieser Szene: {vz}")
+    teile.append(
+        "Beginne mit einem Zeitbezug ausschließlich auf diese letzte Szene oder "
+        "nenne nur die Zeitspanne. Beziehe dich nicht auf ältere Szenen "
+        '(z.B. "seit dem Abend im ..."), wenn danach weitere Begegnungen '
+        "stattfanden (siehe CHRONIK)."
+    )
+    return "\n".join(teile)
 
 
 def _ohne_eigene_duplikate(eintraege: list, schluessel: tuple[str, ...]) -> list:
@@ -386,6 +449,24 @@ RICHTIG: „Die Stadtwachen haben mich gerettet.“  „Ich hoffe, dass ihr glü
 FALSCH:  „Sie hatte eine schwere Zeit hinter sich und brauchte unsere Hilfe.“
 RICHTIG: „Sie hat eine schwere Zeit hinter sich und braucht unsere Hilfe.“
 
+## Keine Wiederholung, Anrede des Gesindes, Planungssprache (gilt immer)
+- Die CHRONIK und der Stand listen, was schon erzählt wurde. Erzähle keine dieser
+  Szenen, Gespräche oder Offenbarungen noch einmal. Eine Figur fragt nie nach
+  etwas, das sie laut Chronik/Stand schon weiß (z.B. Gretes Herkunft).
+- Dieselbe Szenerie oder Tätigkeit (z.B. "Grete faltet Wäsche") nicht in mehreren
+  Kapiteln als Aufhänger wiederholen. Die Tätigkeit muss zum Ort passen: im Saal
+  oder bei einem Gespräch arbeitet eine Magd nicht nebenher.
+- Der Zeitbezug am Kapitelanfang bezieht sich nur auf die LETZTE Szene des
+  Vorkapitels (siehe ANSCHLUSS), nicht auf eine ältere, auch wenn sie
+  wichtiger war.
+- Höhergestellte sprechen Gesinde (Köchin, Magd, Knecht) mit Vornamen und "du"
+  an, nie mit "Herrin", "Meisterin" oder "Ihr".
+- Die Felder des Kapitelplans sind Stichpunkte für dich, keine Formulierungen:
+  übernimm keinen Satz wörtlich, erzähle die Handlung in eigenen Worten.
+- Nenne weder "Mittelalter" noch "Hochmittelalter" noch Fachbegriffe wie
+  "Dreiständeordnung" in Erzähltext oder Rede; Figuren kennen ihre Epoche nicht
+  als solche.
+
 ## Namen und Nebenfiguren (gilt immer)
 Verwende ausschließlich die Namen aus Geruest und Stand, exakt in dieser
 Schreibweise. Eine Figur heißt im ganzen Kapitel gleich; vertausche oder
@@ -594,6 +675,14 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
     vorher = pd.lies(pd.stand_datei(projekt, n - 1), pflicht=False,
                       ersatz="(Kein vorheriger Stand vorhanden. Dies ist das erste Kapitel.)")
     jahr = g.jahr_fuer_kapitel_erkennen(geruest_text, n)
+    chronik_text = chronik_lesen(projekt, n - 1)
+    chronik_pruefer_block = (
+        "\n\n=== CHRONIK DER BISHERIGEN KAPITEL (schon erzählt) ===\n" + chronik_text
+        + "\nMelde als Kontinuitätsfehler: eine Szene/Offenbarung, die hier schon erzählt wurde "
+        "und im neuen Kapitel erneut (oder als unbekannt) auftaucht, sowie einen Zeitbezug "
+        "auf eine ältere Szene, obwohl danach weitere Begegnungen stattfanden."
+        if chronik_text else ""
+    )
     nebenstrang = g.nebenstrang_abschnitt_erkennen(geruest_text)
     nebenstrang_block = (
         f"\n\n=== GEPLANTER NEBENSTRANG (gesamtes Geruest, nicht nur dieses "
@@ -700,7 +789,7 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
             ),
             _sammle_stream(
                 settings, base_url, "kontinuitaet", pd.persona_lesen(projekt.parent, "pruefer_kontinuitaet"),
-                f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}{nebenstrang_block}{figuren_block}{vergangene_zeit_block}\n\n"
+                f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}{chronik_pruefer_block}{nebenstrang_block}{figuren_block}{vergangene_zeit_block}\n\n"
                 f"=== NEUES KAPITEL {n} ===\n{kapiteltext}{zusatzhinweis_block}{letztes_kapitel_block}",
                 format="json",
             ),
@@ -809,12 +898,33 @@ async def _stand_ausfuehren(settings: Settings, projekt_root: Path, base_url: st
     kapiteltext = pd.lies(pd.kapitel_datei(projekt, n))
     vorher = pd.lies(pd.stand_datei(projekt, n - 1), pflicht=False,
                       ersatz="(Kein vorheriger Stand vorhanden.)")
-    text, _ = await _sammle_stream(
-        settings, base_url, "chronist", pd.persona_lesen(projekt_root, "chronist"),
+    stand_prompt = (
         f"=== BISHERIGER STAND ===\n{vorher}\n\n=== KAPITEL {n} ===\n{kapiteltext}\n\n"
-        f"=== AUFTRAG ===\nAktualisiere den Stand auf Kapitel {n}.",
+        f"=== AUFTRAG ===\nAktualisiere den Stand auf Kapitel {n}."
     )
+    text, meta = await _sammle_stream(
+        settings, base_url, "chronist", pd.persona_lesen(projekt_root, "chronist"), stand_prompt,
+    )
+    if meta.get("done_reason") == "length":
+        # Abgeschnitten (frueher: 1024 Token, Abschnitte wie "Bereits erzaehlte
+        # Ereignisse" fielen stillschweigend weg). Einmal mit grossem Limit wiederholen.
+        logging.getLogger(__name__).warning("Stand Kapitel %s abgeschnitten - zweiter Versuch.", n)
+        text, meta = await _sammle_stream(
+            settings, base_url, "chronist", pd.persona_lesen(projekt_root, "chronist"),
+            stand_prompt, ueberschreibe={"num_predict": 8192},
+        )
     pd.schreib(pd.stand_datei(projekt, n), text)
+
+    # Chronik: getrennter, nie verdichteter Kurzeintrag pro Kapitel. Ein Fehler
+    # hier darf den Stand nicht verhindern.
+    try:
+        eintrag, _ = await _sammle_stream(
+            settings, base_url, "chronist", CHRONIK_PERSONA,
+            f"=== KAPITEL {n} ===\n{kapiteltext}", ueberschreibe={"num_predict": 800},
+        )
+        _chronik_eintrag_setzen(projekt, n, eintrag)
+    except (HTTPException, OllamaFehler) as e:
+        logging.getLogger(__name__).warning("Chronik fuer Kapitel %s nicht erstellt: %s", n, e)
 
     geruest_text = pd.lies(pd.geruest_datei(projekt), pflicht=False, ersatz="")
     letztes = g.letztes_geplantes_kapitel(geruest_text) if geruest_text else None
@@ -907,9 +1017,17 @@ async def _kapitel_schreiben_kern(
         f"Vorrang, falls er einem Detail des Geruests widerspricht."
         if zusatzhinweis else ""
     )
+    chronik = chronik_lesen(projekt, n - 1)
+    chronik_block = (
+        f"=== CHRONIK DER BISHERIGEN KAPITEL (bereits erzählt - nicht wiederholen) ===\n{chronik}\n\n"
+        if chronik else ""
+    )
+    anschluss = _anschluss_block(geruest_text, n)
+    anschluss_block = f"{anschluss}\n\n" if anschluss else ""
     user_prompt = (
         f"=== STORY-GERUEST ===\n{geruest_text}\n\n"
         f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}\n\n"
+        f"{chronik_block}{anschluss_block}"
         f"=== AUFTRAG ===\nSchreibe Kapitel {n}. {zielsatz}\n"
         f"Gib ausschließlich den Kapiteltext aus.\n\n"
         f"{STUFE_DIREKTIVEN[stufe]}{aktueller_hinweis}{zusatz_block}"
@@ -987,7 +1105,7 @@ async def _kapitel_schreiben_kern(
                 f"Umfang weicht deutlich ab: {ist} statt {ziel} Wörter ({abw:+.0f} %).",
             ))
 
-    findings += h.alle_nachbearbeitungs_checks(text, geruest_text, stufe, stand=vorher)
+    findings += h.alle_nachbearbeitungs_checks(text, geruest_text, stufe, stand=vorher, kapitel_block=kapitel_block)
 
     unbekannt = h.hunspell_unbekannte_woerter(
         text, exec_fn=_hunspell_exec_fn(settings, ssh_ziel_id),

@@ -83,5 +83,17 @@ desto besser die Trefferquote. Beim Schreiben laufend ergänzen.
   Adelheid, Kunigunde, Mechthild, Irmgard, Hedwig
 - Reale Ortsnamen in falscher Schreibweise oder mit falschem Status
 
+## Räume, Berufe, Selbstbezeichnung
+- Gewächshaus, Treibhaus, Orangerie (erst Frühe Neuzeit). Es gibt Kräutergarten,
+  Klostergarten, Burggarten
+- Herrenhaus, Salon, Boudoir, Prinzessinnenkammer. Eine Burg hat Palas, Kemenate,
+  Saal, Kammer, Bergfried, Kapelle
+- Küchenmeisterin und andere weibliche Meistertitel. Es heißt Köchin, Küchenmagd
+- Anrede "Herrin" für Gesinde (Köchin, Magd) durch Höhergestellte. Gesinde wird
+  mit Vornamen und "du" angesprochen
+- "Hochmittelalter", "Mittelalter", "Dreiständeordnung" als Wort in Erzähltext oder
+  Rede: das sind spätere Fachbegriffe. Figuren sagen "die gottgewollte Ordnung"
+- "Prinz" als Titel (erst frühneuzeitlich). Es heißt Königssohn, Herzog, Graf
+
 ## Eigene Ergänzungen
 (hier während des Schreibens eintragen, was beim Lesen aufgefallen ist)
