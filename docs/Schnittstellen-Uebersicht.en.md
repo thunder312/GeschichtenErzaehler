@@ -440,6 +440,10 @@ passed to the continuity reviewer as its own context block
 (`app/api/pipeline.py: _pruefe_kapitel`), so it can flag a contradiction
 between the planned and the actually narrated time span.
 
+### 5.5a Two-call writing (since 2026-11-17)
+
+A single author call delivered only 600–900 words for a ~1500-word target. Chapters with a **target of 800 words or more** are therefore written in two calls (`app/core/zwei_aufruf.py`, flow in `_kapitel_schreiben_kern`): the sentences of the framework line "Ereignis" are split into two halves (the first half gets the larger part if the count is odd). Call 1 writes the first half (target = half the word target) and stops open-ended; call 2 receives that text as the "previous text", continues seamlessly and closes the chapter according to "Zustand am Kapitelende". The connection block to the previous chapter only applies to call 1. Both parts are joined as paragraphs; post-processing, reviewers and log see ONE chapter (a single "Kapitel-Entwurf fertig" with the word count of the whole chapter). Shorter chapters, chapters without a target and chapters whose Ereignis line has only one sentence are written in one call as before. In a local test (10 chapters) chapters averaged 79 % of the target, without duplication. The "zu_kurz" hint (below 70 %) remains. There is no switch for it.
+
 ### 5.5 Automatic continuation for chapters that are too short (opt-in, default off)
 
 > **As of 2026-11-17:** The GUI (backend/frontend) no longer has automatic continuation. In a live test (10 chapters) the author retold the chapter from the beginning instead of continuing it, producing a reworded duplicate. The "Automatische Fortsetzung" framework entry is no longer evaluated. This section now only describes the old CLI script `pre-GUI/novelle.py`.

@@ -43,6 +43,7 @@ from app.core import heuristik as h
 from app.core import languagetool as lt
 from app.core import projekt_dateien as pd
 from app.core import sprachregeln
+from app.core import zwei_aufruf
 from app.core import ssh_manager
 from app.core.befunde_merge import (
     RoherBefund,
@@ -911,22 +912,23 @@ async def _kapitel_schreiben_kern(
         await on_event({"phase": "stand_nachholen", "typ": "done", "kapitel": n - 1})
         vorher = pd.lies(pd.stand_datei(projekt, n - 1))
 
-    zielsatz = f"Zielumfang: etwa {ziel} Wörter." if ziel else ""
-    aktueller_hinweis = (
-        f"\n\n=== NUR DIESES KAPITEL SCHREIBEN (Kapitel {n}) ===\n{kapitel_block}\n\n"
-        f"Bleibe ausschließlich in der oben für DIESES Kapitel beschriebenen "
-        f"Stufe der Liebeshandlung. Verwende KEINE Ereignisse, keine Explizitheit "
-        f"und keinen Beziehungsstand aus einem ANDEREN Kapitel des Gesamtplans.\n"
-        f"Der \"Stand der Liebeshandlung\" ist eine OBERGRENZE, auch bei hoher "
-        f"Jugendschutz-Stufe: Die Jugendschutz-Stufe bestimmt nur, WIE explizit "
-        f"die Stufe erzählt wird, niemals, wie WEIT die Beziehung in diesem "
-        f"Kapitel geht. Steht dort Kuss oder Verlangen, endet die Szene beim "
-        f"Kuss bzw. bei Berührungen über der Kleidung (Unterbrechung, Innehalten, "
-        f"Abschied) - KEIN Geschlechtsverkehr, KEIN Oralverkehr, kein Entkleiden "
-        f"bis zur Nacktheit. Dieser Schritt bleibt dem Kapitel vorbehalten, "
-        f"dessen Stand ihn ausdrücklich nennt."
-        if kapitel_block else ""
-    )
+    def _hinweis_fuer(block: str | None) -> str:
+        return (
+            f"\n\n=== NUR DIESES KAPITEL SCHREIBEN (Kapitel {n}) ===\n{block}\n\n"
+            f"Bleibe ausschließlich in der oben für DIESES Kapitel beschriebenen "
+            f"Stufe der Liebeshandlung. Verwende KEINE Ereignisse, keine Explizitheit "
+            f"und keinen Beziehungsstand aus einem ANDEREN Kapitel des Gesamtplans.\n"
+            f"Der \"Stand der Liebeshandlung\" ist eine OBERGRENZE, auch bei hoher "
+            f"Jugendschutz-Stufe: Die Jugendschutz-Stufe bestimmt nur, WIE explizit "
+            f"die Stufe erzählt wird, niemals, wie WEIT die Beziehung in diesem "
+            f"Kapitel geht. Steht dort Kuss oder Verlangen, endet die Szene beim "
+            f"Kuss bzw. bei Berührungen über der Kleidung (Unterbrechung, Innehalten, "
+            f"Abschied) - KEIN Geschlechtsverkehr, KEIN Oralverkehr, kein Entkleiden "
+            f"bis zur Nacktheit. Dieser Schritt bleibt dem Kapitel vorbehalten, "
+            f"dessen Stand ihn ausdrücklich nennt."
+            if block else ""
+        )
+
     zusatz_block = (
         f"\n\n=== ZUSÄTZLICHER HINWEIS FÜR DIESEN VERSUCH ===\n{zusatzhinweis}\n"
         f"Dieser Hinweis gilt nur für diesen einen Schreibversuch und hat "
@@ -942,35 +944,91 @@ async def _kapitel_schreiben_kern(
     anschluss_block = f"{anschluss}\n\n" if anschluss else ""
     geruest_prompt = _geruest_fuer_autor(geruest_text, n)
     stand_prompt = _stand_ohne_ereignisliste(vorher) if chronik else vorher
-    user_prompt = (
+    prompt_kopf = (
         f"=== STORY-GERUEST ===\n{geruest_prompt}\n\n"
         f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{stand_prompt}\n\n"
-        f"{chronik_block}{anschluss_block}"
-        f"=== AUFTRAG ===\nSchreibe Kapitel {n}. {zielsatz}\n"
-        f"Gib ausschließlich den Kapiteltext aus.\n\n"
-        f"{STUFE_DIREKTIVEN[stufe]}{aktueller_hinweis}{zusatz_block}"
     )
 
-    teile: list[str] = []
+    # Zwei-Aufruf-Schreiben (siehe app/core/zwei_aufruf.py): lange Kapitel in zwei
+    # Haelften, weil der Autor in EINEM Aufruf nur 600-900 statt ~1500 Woerter liefert.
+    haelften = zwei_aufruf.haelften_bilden(kapitel_block, ziel)
+    if haelften is None:
+        zielsatz = f"Zielumfang: etwa {ziel} Wörter." if ziel else ""
+        prompt_1 = (
+            f"{prompt_kopf}{chronik_block}{anschluss_block}"
+            f"=== AUFTRAG ===\nSchreibe Kapitel {n}. {zielsatz}\n"
+            f"Gib ausschließlich den Kapiteltext aus.\n\n"
+            f"{STUFE_DIREKTIVEN[stufe]}{_hinweis_fuer(kapitel_block)}{zusatz_block}"
+        )
+    else:
+        prompt_1 = (
+            f"{prompt_kopf}{chronik_block}{anschluss_block}"
+            f"=== AUFTRAG ===\nSchreibe die ERSTE HÄLFTE von Kapitel {n} "
+            f"(ca. {haelften.ziel_1} Wörter). Das Kapitel ist noch NICHT zu Ende: "
+            f"Höre nach den unten genannten Ereignissen an einer offenen Stelle mitten "
+            f"im Geschehen auf, ohne das Kapitel abzuschließen, ohne Fazit und ohne "
+            f"Ausblick. Gib ausschließlich den Text aus.\n\n"
+            f"{STUFE_DIREKTIVEN[stufe]}{_hinweis_fuer(haelften.block_1)}"
+            f"\n\nVerwende KEINE Ereignisse aus der zweiten Hälfte dieses Kapitels."
+            f"{zusatz_block}"
+        )
+
+    async def _autor_aufruf(prompt: str) -> tuple[str, dict]:
+        gesammelt: list[str] = []
+        meta: dict = {}
+        async for event in chat_stream(
+            base_url, autor_rolle, _autor_system_prompt(projekt_root), prompt,
+            modell_override=rollen_modell_override(settings, autor_rolle),
+        ):
+            if event.typ == "error":
+                raise OllamaFehler(event.text)
+            if event.typ in ("thinking", "content"):
+                if event.typ == "content":
+                    gesammelt.append(event.text)
+                await on_event({"phase": "autor", "typ": event.typ, "text": event.text})
+            if event.typ == "done":
+                meta = event.meta
+        return "".join(gesammelt).strip(), meta
+
     await on_event({
         "phase": "autor", "typ": "start",
         "modell": ROLLEN[autor_rolle]["modell"], "ziel_woerter": ziel,
     })
-    autor_meta: dict = {}
-    async for event in chat_stream(
-        base_url, autor_rolle, _autor_system_prompt(projekt_root), user_prompt,
-        modell_override=rollen_modell_override(settings, autor_rolle),
-    ):
-        if event.typ == "error":
-            raise OllamaFehler(event.text)
-        if event.typ in ("thinking", "content"):
-            teile.append(event.text) if event.typ == "content" else None
-            await on_event({"phase": "autor", "typ": event.typ, "text": event.text})
-        if event.typ == "done":
-            autor_meta = event.meta
-            await on_event({"phase": "autor", "typ": "done", "meta": event.meta})
+    text, autor_meta = await _autor_aufruf(prompt_1)
+    if haelften is not None:
+        # Zweite Haelfte: bekommt die erste als bisherigen Text und setzt nahtlos
+        # fort. Ohne Anschluss-Block (der gilt nur fuer den Kapitelanfang).
+        teil_1 = h.fuehrende_markdown_ueberschrift_entfernen(text)[0]
+        prompt_2 = (
+            f"{prompt_kopf}{chronik_block}"
+            f"=== BISHERIGER TEXT DIESES KAPITELS (erste Hälfte) ===\n{teil_1}\n\n"
+            f"=== AUFTRAG ===\nSchreibe die ZWEITE HÄLFTE von Kapitel {n} "
+            f"(ca. {haelften.ziel_2} Wörter). Setze NAHTLOS dort fort, wo der bisherige "
+            f"Text endet. Fange NICHT von vorn an, wiederhole nichts und gib keine neue "
+            f"Kapitelüberschrift aus. Schreibe nur den Text der zweiten Hälfte, führe die "
+            f"unten genannten Ereignisse in Szenen aus und schließe das Kapitel gemäß "
+            f"'Zustand am Kapitelende' ab.\n\n"
+            f"{STUFE_DIREKTIVEN[stufe]}{_hinweis_fuer(haelften.block_2)}"
+            f"\n\nVerwende KEINE Ereignisse aus einem ANDEREN Kapitel und wiederhole "
+            f"nicht die Ereignisse der ersten Hälfte.{zusatz_block}"
+        )
+        await on_event({"phase": "autor", "typ": "content", "text": "\n\n"})
+        teil_2, meta_2 = await _autor_aufruf(prompt_2)
+        teil_2 = h.fuehrende_markdown_ueberschrift_entfernen(teil_2)[0]
+        text = zwei_aufruf.teile_zusammenfuegen(teil_1, teil_2)
+        autor_meta = {
+            **meta_2,
+            "token": autor_meta.get("token", 0) + meta_2.get("token", 0),
+            "prompt_token": max(autor_meta.get("prompt_token", 0), meta_2.get("prompt_token", 0)),
+            "sekunden": round(autor_meta.get("sekunden", 0) + meta_2.get("sekunden", 0), 1),
+            "token_pro_sekunde": round(
+                (autor_meta.get("token_pro_sekunde", 0) + meta_2.get("token_pro_sekunde", 0)) / 2, 1),
+            "done_reason": "length" if "length" in (autor_meta.get("done_reason"), meta_2.get("done_reason"))
+                           else meta_2.get("done_reason", ""),
+            "woerter": woerter(text),
+        }
+    await on_event({"phase": "autor", "typ": "done", "meta": autor_meta})
 
-    text = "".join(teile).strip()
     # Erst die Markdown-Auszeichnung von einer "### Kapitel eins: ..."-Zeile
     # abstreifen, DANN pruefen ob ueberhaupt eine Ueberschrift da ist - sonst
     # haelt kapitelueberschrift_sicherstellen() eine reine Markdown-

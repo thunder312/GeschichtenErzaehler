@@ -436,6 +436,10 @@ Prüfer als eigener Kontext-Block mitgegeben (`app/api/pipeline.py:
 _pruefe_kapitel`), damit er einen Widerspruch zwischen geplanter und
 tatsächlich erzählter Zeitspanne erkennen kann.
 
+### 5.5a Zwei-Aufruf-Schreiben (seit 2026-11-17)
+
+Ein einzelner Autor-Aufruf lieferte bei ~1500 Ziel-Wörtern nur 600–900 Wörter. Deshalb schreibt der Autor Kapitel mit **Zielwortzahl ab 800 Wörtern** in zwei Aufrufen (`app/core/zwei_aufruf.py`, Ablauf in `_kapitel_schreiben_kern`): Die Sätze der Gerüst-Zeile „Ereignis“ werden in zwei Hälften geteilt (bei ungerader Zahl bekommt die erste den größeren Teil). Aufruf 1 schreibt die erste Hälfte (Ziel = halbe Zielwortzahl) und hört offen auf, Aufruf 2 bekommt diesen Text als „Bisherigen Text“ und setzt nahtlos fort und schließt das Kapitel gemäß „Zustand am Kapitelende“ ab. Der Anschluss-Block zum Vorkapitel gilt nur für Aufruf 1. Beide Teile werden als Absätze verbunden; Nachbearbeitung, Prüfer und Log sehen EIN Kapitel (ein „Kapitel-Entwurf fertig“ mit der Wortzahl des ganzen Kapitels). Kürzere Kapitel, Kapitel ohne Zielwortzahl und Kapitel, deren Ereignis-Zeile nur einen Satz hat, werden wie bisher in einem Aufruf geschrieben. Im Test (10 Kapitel, lokal) lagen die Kapitel im Mittel bei 79 % der Zielwortzahl, ohne Dopplungen. Der Hinweis „zu_kurz“ (unter 70 %) bleibt bestehen. Es gibt keinen Schalter dafür.
+
 ### 5.5 Automatische Fortsetzung bei zu kurzen Kapiteln (Opt-in, Standard Aus)
 
 > **Stand 2026-11-17:** Die GUI (Backend/Frontend) hat keine automatische Fortsetzung mehr. Im Live-Test (10 Kapitel) erzählte der Autor das Kapitel dabei von vorn neu, statt es weiterzuschreiben, das Ergebnis war eine umformulierte Doppelung. Der Gerüst-Eintrag „Automatische Fortsetzung" wird nicht mehr ausgewertet. Dieser Abschnitt beschreibt nur noch das alte CLI-Skript `pre-GUI/novelle.py`.
