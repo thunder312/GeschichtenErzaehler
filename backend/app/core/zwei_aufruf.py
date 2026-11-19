@@ -59,6 +59,18 @@ def ende_text(kapitel_block: str | None) -> str:
     return " ".join(treffer.group(2).split()) if treffer else ""
 
 
+_FIGUREN_MUSTER = re.compile(r"(Anwesende Figuren:\**[ \t]*)(.+?)" + _FELD_ENDE, re.DOTALL)
+
+
+def figuren_text(kapitel_block: str | None) -> str:
+    """Die Angabe 'Anwesende Figuren' eines Kapitelblocks, auf eine Zeile."""
+    if not kapitel_block:
+        return ""
+    treffer = _FIGUREN_MUSTER.search(kapitel_block)
+    return " ".join(treffer.group(2).split()) if treffer else ""
+
+
+
 ENDE_ERST_SPAETER = (
     "(wird erst in der zweiten Hälfte erreicht - dieser Teil endet VOR diesem "
     "Zustand, mitten im Geschehen)"

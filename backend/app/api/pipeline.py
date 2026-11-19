@@ -43,6 +43,7 @@ from app.core import heuristik as h
 from app.core import languagetool as lt
 from app.core import projekt_dateien as pd
 from app.core import sprachregeln
+from app.core import kapitelgrenze
 from app.core import zwei_aufruf
 from app.core import ssh_manager
 from app.core.befunde_merge import (
@@ -935,6 +936,18 @@ async def _kapitel_schreiben_kern(
 
     grenze = _grenze_block(geruest_text, n)
 
+    def _figuren_hinweis(block: str | None) -> str:
+        # Wer laut Plan NICHT anwesend ist, darf nicht auftreten (Live-Test: Daniel
+        # oeffnete in Kap. 2 schon die Tuer, obwohl dort nur Hermine + Statisten stehen).
+        figuren = zwei_aufruf.figuren_text(block)
+        if not figuren:
+            return ""
+        return (
+            f"\n\nANWESENDE FIGUREN in diesem Kapitel: {figuren}. Hauptfiguren, die hier "
+            f"nicht genannt sind, treten NICHT auf: sie erscheinen nicht, sprechen nicht "
+            f"und begegnen den anderen nicht - auch nicht am Kapitelende."
+        )
+
     def _hinweis_fuer(block: str | None) -> str:
         return (
             f"\n\n=== NUR DIESES KAPITEL SCHREIBEN (Kapitel {n}) ===\n{block}\n\n"
@@ -949,6 +962,7 @@ async def _kapitel_schreiben_kern(
             f"Abschied) - KEIN Geschlechtsverkehr, KEIN Oralverkehr, kein Entkleiden "
             f"bis zur Nacktheit. Dieser Schritt bleibt dem Kapitel vorbehalten, "
             f"dessen Stand ihn ausdrücklich nennt."
+            f"{_figuren_hinweis(block)}"
             f"{grenze}"
             if block else ""
         )
@@ -1040,7 +1054,10 @@ async def _kapitel_schreiben_kern(
             f"Dialog, Umgebung) - erfinde KEINE zusätzlichen Handlungsschritte.\n\n"
             f"{STUFE_DIREKTIVEN[stufe]}{_hinweis_fuer(haelften.block_2)}"
             f"\n\nVerwende KEINE Ereignisse aus einem ANDEREN Kapitel und wiederhole "
-            f"nicht die Ereignisse der ersten Hälfte.{zusatz_block}"
+            f"nicht die Ereignisse der ersten Hälfte."
+            f"\n\nLETZTE ERINNERUNG: Der letzte Satz des Kapitels beschreibt den Zustand "
+            f"'{zwei_aufruf.ende_text(haelften.block_2)}' - nicht mehr. Schreibe nichts, "
+            f"was danach geschieht.{zusatz_block}"
         )
         await on_event({"phase": "autor", "typ": "content", "text": "\n\n"})
         teil_2, meta_2 = await _autor_aufruf(prompt_2)
@@ -1075,6 +1092,20 @@ async def _kapitel_schreiben_kern(
         findings_ueberschrift + findings_markdown + findings_neustart
         + findings_ende + findings_wiederholung + findings_block
     )
+
+    # Kapitelende-Waechter: Der Autor erzaehlt trotz Prompt-Regeln gern Ereignisse
+    # des Folgekapitels mit (siehe app/core/kapitelgrenze.py). Die Pruefer-KI nennt
+    # den ersten Absatz jenseits des geplanten Endes, dort wird abgeschnitten.
+    async def _grenz_llm(system: str, user: str) -> str:
+        antwort, _ = await _sammle_stream(
+            settings, base_url, "chronist", system, user, format="json",
+        )
+        return antwort
+
+    text, findings_grenze = await kapitelgrenze.kapitelende_wahren(
+        text, kapitel_block, g.kapitel_block_erkennen(geruest_text, n + 1), ziel, _grenz_llm,
+    )
+    findings += findings_grenze
     if autor_meta.get("done_reason") == "length":
         opt = ROLLEN[autor_rolle]["optionen"]
         findings.append(h.Finding(

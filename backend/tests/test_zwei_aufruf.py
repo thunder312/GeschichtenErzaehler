@@ -195,3 +195,10 @@ def test_grenze_block_nennt_folgekapitel():
     grenze = pipeline._grenze_block(text, 3)
     assert "KAPITEL 4" in grenze and "Erste Versuche misslingen." in grenze
     assert pipeline._grenze_block(text, 4) == ""   # letztes Kapitel: keine Grenze
+
+
+def test_figuren_text_mehrzeilig_und_fehlend():
+    block = ("*   **Kapitel zwei**\n    *   Anwesende Figuren: Hermine, generische\n"
+             "Statisten\n    *   Ereignis: A. B.\n")
+    assert z.figuren_text(block) == "Hermine, generische Statisten"
+    assert z.figuren_text("*   **Kapitel eins**\n    *   Ereignis: A.\n") == ""
