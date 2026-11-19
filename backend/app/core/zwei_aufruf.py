@@ -23,7 +23,14 @@ from dataclasses import dataclass
 # zuverlaessig; das Teilen bringt dort nichts.
 MIN_ZIEL_WOERTER = 800
 
-_EREIGNIS_MUSTER = re.compile(r"(Ereignis:\**[ \t]*)([^\n]+)")
+# Ein Feld laeuft bis zur naechsten Feld-Zeile ("    *   Zielwortzahl: ..."); es kann
+# also ueber mehrere Zeilen gehen (Gerueste mit Zeilenumbruch in "Ereignis:").
+_FELDNAMEN = (r"Ereignis|Ort|Anwesende Figuren|Vergangene Zeit|Zielwortzahl|"
+              r"Funktion im Spannungsbogen|Stand der Liebeshandlung|Zustand am Kapitelende")
+_FELD_ENDE = (r"(?=\r?\n[ \t]*(?:[*-][ \t]+)?\**(?:" + _FELDNAMEN + r")\**:"
+              r"|\r?\n[ \t]*[*-][ \t]+\*\*Kapitel|\r?\nKapitel\s|\Z)")
+_EREIGNIS_MUSTER = re.compile(r"(Ereignis:\**[ \t]*)(.+?)" + _FELD_ENDE, re.DOTALL)
+_ENDE_MUSTER = re.compile(r"(Zustand am Kapitelende:\**[ \t]*)(.+?)" + _FELD_ENDE, re.DOTALL)
 _ZIEL_MUSTER = re.compile(r"(Zielwortzahl:\**[ \t]*)[^\n]*")
 _SATZ_ENDE = re.compile(r"(?<=[.!?])\s+")
 
@@ -36,10 +43,36 @@ class Haelften:
     ziel_2: int    # Zielwortzahl Aufruf 2
 
 
-def _block_mit(block: str, ereignis: str, ziel: int) -> str:
+def ereignis_text(kapitel_block: str | None) -> str:
+    """Die (ggf. mehrzeilige) Ereignis-Angabe eines Kapitelblocks, auf eine Zeile."""
+    if not kapitel_block:
+        return ""
+    treffer = _EREIGNIS_MUSTER.search(kapitel_block)
+    return " ".join(treffer.group(2).split()) if treffer else ""
+
+
+def ende_text(kapitel_block: str | None) -> str:
+    """Die (ggf. mehrzeilige) Angabe 'Zustand am Kapitelende', auf eine Zeile."""
+    if not kapitel_block:
+        return ""
+    treffer = _ENDE_MUSTER.search(kapitel_block)
+    return " ".join(treffer.group(2).split()) if treffer else ""
+
+
+ENDE_ERST_SPAETER = (
+    "(wird erst in der zweiten Hälfte erreicht - dieser Teil endet VOR diesem "
+    "Zustand, mitten im Geschehen)"
+)
+
+
+def _block_mit(block: str, ereignis: str, ziel: int, ende: str | None = None) -> str:
     treffer = _EREIGNIS_MUSTER.search(block)
     assert treffer is not None
     neu = block[:treffer.start(2)] + ereignis + block[treffer.end(2):]
+    if ende is not None:
+        e = _ENDE_MUSTER.search(neu)
+        if e is not None:
+            neu = neu[:e.start(2)] + ende + neu[e.end(2):]
     return _ZIEL_MUSTER.sub(lambda m: f"{m.group(1)}ca. {ziel} Wörter.", neu, count=1)
 
 
@@ -52,14 +85,14 @@ def haelften_bilden(kapitel_block: str | None, ziel: int | None) -> Haelften | N
     treffer = _EREIGNIS_MUSTER.search(kapitel_block)
     if treffer is None:
         return None
-    saetze = [s for s in _SATZ_ENDE.split(treffer.group(2).strip()) if s]
+    saetze = [s for s in _SATZ_ENDE.split(" ".join(treffer.group(2).split())) if s]
     if len(saetze) < 2:
         return None
     k = math.ceil(len(saetze) / 2)
     ziel_1 = ziel // 2
     ziel_2 = ziel - ziel_1
     return Haelften(
-        block_1=_block_mit(kapitel_block, " ".join(saetze[:k]), ziel_1),
+        block_1=_block_mit(kapitel_block, " ".join(saetze[:k]), ziel_1, ENDE_ERST_SPAETER),
         block_2=_block_mit(kapitel_block, " ".join(saetze[k:]), ziel_2),
         ziel_1=ziel_1,
         ziel_2=ziel_2,

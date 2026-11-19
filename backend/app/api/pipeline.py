@@ -186,6 +186,27 @@ def _anschluss_block(geruest_text: str, n: int) -> str:
     return "\n".join(teile)
 
 
+def _grenze_block(geruest_text: str, n: int) -> str:
+    """Sagt dem Autor, was ERST im Folgekapitel passiert. Der gekuerzte Plan
+    zeigt von den anderen Kapiteln nur die Titelzeile; der Autor kannte die
+    Kapitelgrenze deshalb nicht und erzaehlte Ereignisse des naechsten Kapitels
+    schon mit (Live-Test 'Hermines weitere Grenzen': das Treffen von Daniel und
+    Hermine wurde in drei Kapiteln jeweils neu erzaehlt)."""
+    block = g.kapitel_block_erkennen(geruest_text, n + 1)
+    ereignis = zwei_aufruf.ereignis_text(block)
+    if not block or not ereignis:
+        return ""
+    titel = block.splitlines()[0].strip().lstrip("*-# ").rstrip("*").strip()
+    if len(ereignis) > 700:
+        ereignis = ereignis[:700].rsplit(" ", 1)[0] + " ..."
+    return (
+        f"\n\n=== GRENZE: DAS FOLGT ERST IN KAPITEL {n + 1} - HIER NICHT ERZÄHLEN ===\n"
+        f"{titel}\nEreignis dort: {ereignis}\n"
+        f"Nichts davon darf in Kapitel {n} geschehen, angedeutet oder vorweggenommen "
+        f"werden. Kapitel {n} endet vor diesen Ereignissen."
+    )
+
+
 def _geruest_fuer_autor(geruest_text: str, n: int) -> str:
     """Kuerzt den Kapitelplan fuer den Autor-Prompt: nur Kapitel n voll, alle
     anderen als Titelzeile. Der Autor-Prompt (Persona ~27k Zeichen + Geruest +
@@ -912,6 +933,8 @@ async def _kapitel_schreiben_kern(
         await on_event({"phase": "stand_nachholen", "typ": "done", "kapitel": n - 1})
         vorher = pd.lies(pd.stand_datei(projekt, n - 1))
 
+    grenze = _grenze_block(geruest_text, n)
+
     def _hinweis_fuer(block: str | None) -> str:
         return (
             f"\n\n=== NUR DIESES KAPITEL SCHREIBEN (Kapitel {n}) ===\n{block}\n\n"
@@ -926,6 +949,7 @@ async def _kapitel_schreiben_kern(
             f"Abschied) - KEIN Geschlechtsverkehr, KEIN Oralverkehr, kein Entkleiden "
             f"bis zur Nacktheit. Dieser Schritt bleibt dem Kapitel vorbehalten, "
             f"dessen Stand ihn ausdrücklich nennt."
+            f"{grenze}"
             if block else ""
         )
 
@@ -1007,7 +1031,13 @@ async def _kapitel_schreiben_kern(
             f"Text endet. Fange NICHT von vorn an, wiederhole nichts und gib keine neue "
             f"Kapitelüberschrift aus. Schreibe nur den Text der zweiten Hälfte, führe die "
             f"unten genannten Ereignisse in Szenen aus und schließe das Kapitel gemäß "
-            f"'Zustand am Kapitelende' ab.\n\n"
+            f"'Zustand am Kapitelende' ab.\n"
+            f"HARTE ENDGRENZE: Das Kapitel endet exakt mit diesem Zustand: "
+            f"{zwei_aufruf.ende_text(haelften.block_2) or 'siehe unten'} "
+            f"Danach wird NICHTS mehr erzählt - keine weitere Szene, kein Abschied, "
+            f"keine Reise, kein nächster Tag. Reichen die Ereignisse nicht für die "
+            f"Wortzahl, dann erzähle sie AUSFÜHRLICHER (Wahrnehmungen, Gedanken, "
+            f"Dialog, Umgebung) - erfinde KEINE zusätzlichen Handlungsschritte.\n\n"
             f"{STUFE_DIREKTIVEN[stufe]}{_hinweis_fuer(haelften.block_2)}"
             f"\n\nVerwende KEINE Ereignisse aus einem ANDEREN Kapitel und wiederhole "
             f"nicht die Ereignisse der ersten Hälfte.{zusatz_block}"

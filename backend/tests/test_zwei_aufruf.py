@@ -158,3 +158,40 @@ def test_kurzes_kapitel_bleibt_ein_aufruf(client, monkeypatch):
     prompts = _starten(client, ordner, monkeypatch, ["Ein einziger Aufruf genügt hier völlig."])
     assert len(prompts) == 1
     assert "HÄLFTE" not in prompts[0]
+
+
+MEHRZEILIG = (
+    "*   **Kapitel drei: Der Turm**\n"
+    "    *   Ort: Turm\n"
+    "    *   Ereignis: Daniel bemerkt Hermine. Er teleportiert sie in den Turm.\n"
+    "Dann legt Hermine ihr Problem dar. Daniel stimmt zu.\n"
+    "    *   Zielwortzahl: ca. 1500 Wörter.\n"
+    "    *   Zustand am Kapitelende: Hermine hat ein Zimmer.\n"
+    "Die Arbeit kann starten.\n"
+    "*   **Kapitel vier: Lachen**\n"
+    "    *   Ereignis: Erste Versuche misslingen.\n"
+    "    *   Zielwortzahl: ca. 1500 Wörter.\n"
+)
+
+
+def test_mehrzeiliges_ereignis_wird_vollstaendig_geteilt():
+    h = z.haelften_bilden(MEHRZEILIG.split("*   **Kapitel vier")[0], 1500)
+    assert h is not None
+    assert z.ereignis_text(h.block_1) == "Daniel bemerkt Hermine. Er teleportiert sie in den Turm."
+    # Folgezeilen duerfen NICHT in beiden Halbbloecken stehen
+    assert "legt Hermine ihr Problem" not in h.block_1
+    assert z.ereignis_text(h.block_2) == "Dann legt Hermine ihr Problem dar. Daniel stimmt zu."
+
+
+def test_ende_in_erster_haelfte_verborgen_in_zweiter_voll():
+    h = z.haelften_bilden(MEHRZEILIG.split("*   **Kapitel vier")[0], 1500)
+    assert "Hermine hat ein Zimmer" not in h.block_1
+    assert z.ENDE_ERST_SPAETER in h.block_1
+    assert z.ende_text(h.block_2) == "Hermine hat ein Zimmer. Die Arbeit kann starten."
+
+
+def test_grenze_block_nennt_folgekapitel():
+    text = "## Kapitelplan\n" + MEHRZEILIG
+    grenze = pipeline._grenze_block(text, 3)
+    assert "KAPITEL 4" in grenze and "Erste Versuche misslingen." in grenze
+    assert pipeline._grenze_block(text, 4) == ""   # letztes Kapitel: keine Grenze
