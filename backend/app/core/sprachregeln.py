@@ -185,3 +185,76 @@ def als_ob_roh_befunde(text: str) -> list[RoherBefund]:
                 ))
                 break
     return ergebnis
+
+
+# ---------------------------------------------------------------------------
+# Englische Woerter mitten im deutschen Text
+# ---------------------------------------------------------------------------
+# Vorfall "Hermines weitere Grenzen" (2026-11): "Nichts seemed to work." blieb
+# bis ins Hoerbuch stehen. Die alte Heuristik (heuristik.sprachdrift_*) kennt nur
+# englische Funktionswoerter (the, and, with ...) - "seemed to work" enthaelt
+# keines. Hier eine Liste von Woertern, die im Deutschen KEINE Bedeutung haben.
+# Bewusst NICHT enthalten: was, her, will, man, see, all, so, in, is, for, to, of,
+# die, sowie "okay"/"chips" (eingedeutscht bzw. Gerichtname).
+_ENGLISCH_WOERTER = (
+    "the", "and", "with", "that", "this", "they", "their", "them", "than", "been", "being",
+    "were", "which", "would", "could", "should", "what", "when", "where", "because", "you",
+    "your", "yours", "she", "him", "his", "just", "very", "really", "maybe", "always",
+    "there", "love", "work", "works", "worked", "working", "seem", "seems", "seemed",
+    "seeming", "looked", "looking", "wanted", "feel", "feeling", "smile", "smiled",
+    "asked", "replied", "whispered", "nodded", "laughed", "yes", "please", "thank",
+    "thanks", "sorry", "hello", "goodbye", "something", "nothing", "everything",
+    "suddenly", "heart", "eyes", "night", "morning",
+)
+_ENGLISCH_MUSTER = re.compile(
+    r"(?<![\wäöüÄÖÜß-])(" + "|".join(_ENGLISCH_WOERTER) + r")(?![\wäöüÄÖÜß-])", re.IGNORECASE,
+)
+# Eigennamen/Gerichte, die englisch bleiben duerfen.
+_ENGLISCH_AUSNAHMEN = re.compile(
+    r"Fish\s+(?:and|n[’']?|&)\s+Chips|Bed\s+and\s+Breakfast|Rock\s+(?:and|'n'|n['’]?)\s+Roll|"
+    r"Order\s+of\s+the\s+Phoenix|Harry\s+Potter\s+and\s+the\s+[A-Z][\w\s]*",
+    re.IGNORECASE,
+)
+_SATZ_MUSTER = re.compile(r"[^\n]*?[.!?…]+[“”\"]?(?=\s|$)|[^\n]+")
+
+
+def _englische_woerter_in(text: str) -> list[str]:
+    bereinigt = _ENGLISCH_AUSNAHMEN.sub(lambda m: " " * len(m.group(0)), text)
+    return sorted({m.group(1).lower() for m in _ENGLISCH_MUSTER.finditer(bereinigt)})
+
+
+def englisch_roh_befunde(text: str) -> list[RoherBefund]:
+    """Ein Fund pro Satz mit englischen Woertern. fundstelle ist der GANZE Satz,
+    damit ein Ersatzsatz (siehe englisch_vorschlag_gueltig) direkt eingesetzt
+    werden kann. vorschlag bleibt None - ihn fuellt die Pipeline per KI nach."""
+    ergebnis: list[RoherBefund] = []
+    for m in _SATZ_MUSTER.finditer(text):
+        satz = m.group(0)
+        woerter = _englische_woerter_in(satz)
+        if not woerter:
+            continue
+        links = len(satz) - len(satz.lstrip())
+        stripped = satz.strip()
+        ergebnis.append(RoherBefund(
+            kategorie="lektorat", fundstelle=stripped,
+            beschreibung=f"Englische(s) Wort/Wörter im deutschen Text: {', '.join(woerter)}.",
+            sicherheit="hoch", vorschlag=None,
+            start=m.start() + links, end=m.start() + links + len(stripped),
+        ))
+    return ergebnis
+
+
+_META_ANFANG = re.compile(r"^(hier ist|der satz|übersetzung|korrigiert|natürlich|gerne)", re.IGNORECASE)
+
+
+def englisch_vorschlag_gueltig(original: str, vorschlag: str) -> bool:
+    """Schutz vor Modell-Ausreissern: nur ein einzelner, aehnlich langer Satz ohne
+    verbliebene englische Woerter, mit unveraenderten Anfuehrungszeichen."""
+    v = vorschlag.strip()
+    if not v or v == original.strip() or "\n" in v or _META_ANFANG.match(v):
+        return False
+    if not 0.5 <= len(v) / max(1, len(original.strip())) <= 2.0:
+        return False
+    if _englische_woerter_in(v):
+        return False
+    return all(v.count(z) == original.count(z) for z in "„“”\"")

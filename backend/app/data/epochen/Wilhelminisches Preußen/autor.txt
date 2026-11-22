@@ -80,7 +80,9 @@ Steht im Geruest ein anderer, frei formulierter Wert in diesem Feld,
 orientierst du dich sinngemäß an der nächstliegenden dieser sechs Funktionen.
 
 ## Ton und Stil
-Sprache: immer Deutsch.
+Sprache: immer Deutsch. Schreibe ausschließlich deutsche Wörter und Sätze - keine englischen
+Einschübe, auch nicht einzelne Wörter oder Redewendungen (nicht "seemed to work", nicht
+"because of love"). Nur Eigennamen, Titel (Sir, Lady, Mylord) und Gerichtenamen bleiben englisch.
 Ton: dramatisch mit Lichtmomenten. Ernst, aber mit Witz, nicht durchgehend schwer.
 Beschreibungen (Kleidung, Gegenstände, Umgebung) sollen etwas über Figur,
 Stand oder Stimmung verraten. Beschreibe niemals einen völlig

@@ -592,6 +592,38 @@ Der "vorschlag" muss das Zitat in derselben Länge mit richtig gebeugter Anrede
 wiedergeben (Ihr/Euch/Euer bzw. du/dich/dein). Ist nichts falsch: {"befunde": []}."""
 
 
+ENGLISCH_KORREKTUR_PERSONA = """Du bist Lektor für deutsche Prosa. Im folgenden Satz hat sich versehentlich
+Englisch eingeschlichen. Gib den Satz vollständig auf Deutsch zurück: Ersetze nur die
+englischen Wörter oder Satzteile durch passende deutsche, alles andere (Namen, Satzzeichen,
+Anführungszeichen, Wortstellung der deutschen Teile) bleibt unverändert. Antworte NUR mit dem
+korrigierten Satz, ohne Erklärung und ohne zusätzliche Anführungszeichen."""
+ENGLISCH_KORREKTUR_MAX_SAETZE = 12
+
+
+async def _englisch_vorschlaege_fuellen(
+    settings: Settings, base_url: str, funde: list[RoherBefund],
+) -> list[RoherBefund]:
+    """Stufe 2 der Englisch-Erkennung (sprachregeln.englisch_roh_befunde): laesst die
+    KI nur die betroffenen Saetze ins Deutsche setzen. Ein ungueltiger Ersatz bleibt
+    None (Fund ohne Vorschlag, der Nutzer entscheidet). Mehr als
+    ENGLISCH_KORREKTUR_MAX_SAETZE Funde deuten auf echten Sprachdrift - dann wird
+    nichts automatisch ersetzt."""
+    englisch = [f for f in funde if f.beschreibung.startswith("Englische(s) Wort")]
+    if not englisch or len(englisch) > ENGLISCH_KORREKTUR_MAX_SAETZE:
+        return funde
+    for fund in englisch:
+        try:
+            antwort, _ = await _sammle_stream(
+                settings, base_url, "lektor", ENGLISCH_KORREKTUR_PERSONA, fund.fundstelle,
+            )
+        except Exception:  # KI nicht erreichbar etc.: Fund bleibt ohne Vorschlag
+            logging.getLogger(__name__).warning("Englisch-Korrektur fehlgeschlagen", exc_info=True)
+            continue
+        if sprachregeln.englisch_vorschlag_gueltig(fund.fundstelle, antwort):
+            fund.vorschlag = antwort.strip()
+    return funde
+
+
 async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: int, kapiteltext: str,
                            zusatzhinweis: str = "", nur_lektorat: bool = False) -> BefundeAntwort:
     """`nur_lektorat`: Abschluss-Nachlauf des Automatikmodus - nur Lektor,
@@ -698,7 +730,9 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
         + sprachregeln.altschreibung_roh_befunde(kapiteltext)
         + sprachregeln.spezies_numerus_roh_befunde(kapiteltext)
         + sprachregeln.als_ob_roh_befunde(kapiteltext)
+        + sprachregeln.englisch_roh_befunde(kapiteltext)
     )
+    regel_funde = await _englisch_vorschlaege_fuellen(settings, base_url, regel_funde)
     if nur_lektorat:
         *lektor_antworten, languagetool_funde = await asyncio.gather(
             *_lektor_aufrufe(), lt.grammatik_befunde(kapiteltext, settings.languagetool_url),

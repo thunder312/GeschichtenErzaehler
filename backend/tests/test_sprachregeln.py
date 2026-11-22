@@ -76,3 +76,31 @@ def test_als_ob_laesst_korrekte_und_mehrdeutige_saetze_in_ruhe():
         "Das war ein Tag, an dem sie ging.",                      # kein "als ob"
     ):
         assert sr.als_ob_roh_befunde(text) == [], text
+
+
+# --- Englische Woerter -------------------------------------------------------
+
+def test_englisch_findet_satz_mit_englischen_woertern():
+    text = "Alles hatte sie versucht. Nichts seemed to work. Dann ging sie."
+    funde = sr.englisch_roh_befunde(text)
+    assert len(funde) == 1
+    assert funde[0].fundstelle == "Nichts seemed to work."
+    assert text[funde[0].start:funde[0].end] == funde[0].fundstelle
+    assert funde[0].vorschlag is None and "seemed" in funde[0].beschreibung
+
+
+def test_englisch_keine_fehlalarme_bei_deutschen_homographen_und_gerichten():
+    text = ("Sie zögerte einen Moment. „Ich will es wissen, was auch passiert.“ "
+            "Er sah den See. Sie aßen Fish and Chips und Fish n’ Chips. Alles okay?")
+    assert sr.englisch_roh_befunde(text) == []
+
+
+def test_englisch_vorschlag_pruefung():
+    orig = "Nichts seemed to work."
+    assert sr.englisch_vorschlag_gueltig(orig, "Nichts schien zu funktionieren.")
+    assert not sr.englisch_vorschlag_gueltig(orig, "Nichts seemed to funktionieren.")  # noch Englisch
+    assert not sr.englisch_vorschlag_gueltig(orig, "Hier ist der Satz: Nichts schien zu funktionieren.")
+    assert not sr.englisch_vorschlag_gueltig(orig, "Nichts schien.\nZweiter Satz.")
+    assert not sr.englisch_vorschlag_gueltig(orig, "Ja.")  # viel zu kurz
+    assert not sr.englisch_vorschlag_gueltig("„Good morning, Miss“, sagte er.", "Guten Morgen, Miss, sagte er.")  # Anfuehrungszeichen weg
+    assert sr.englisch_vorschlag_gueltig("„Good morning, Miss“, sagte er.", "„Guten Morgen, Miss“, sagte er.")
