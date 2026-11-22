@@ -595,8 +595,10 @@ wiedergeben (Ihr/Euch/Euer bzw. du/dich/dein). Ist nichts falsch: {"befunde": []
 ENGLISCH_KORREKTUR_PERSONA = """Du bist Lektor für deutsche Prosa. Im folgenden Satz hat sich versehentlich
 Englisch eingeschlichen. Gib den Satz vollständig auf Deutsch zurück: Ersetze nur die
 englischen Wörter oder Satzteile durch passende deutsche, alles andere (Namen, Satzzeichen,
-Anführungszeichen, Wortstellung der deutschen Teile) bleibt unverändert. Antworte NUR mit dem
-korrigierten Satz, ohne Erklärung und ohne zusätzliche Anführungszeichen."""
+Anführungszeichen, Wortstellung der deutschen Teile) bleibt unverändert. Anführungszeichen,
+die im Satz stehen (z.B. „ und “), MUSST du genau so beibehalten; setze nur keine neuen um
+den ganzen Satz. Antworte NUR mit dem korrigierten Satz, ohne Erklärung.
+Beispiel: „Good morning, Miss“, sagte sie. -> „Guten Morgen, Fräulein“, sagte sie."""
 ENGLISCH_KORREKTUR_MAX_SAETZE = 12
 
 
