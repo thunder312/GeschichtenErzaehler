@@ -23,6 +23,7 @@ import type {
   FundusFigurenAntwort,
   FundusImportAntwort,
   FundusProjektAntwort,
+  GeruestImportAntwort,
   HostContainerInfo,
   HostStatus,
   KiStartStatus,
@@ -97,6 +98,20 @@ async function anfrage<T>(pfad: string, init?: RequestInit): Promise<T> {
     return (await antwort.json()) as T;
   }
   return (await antwort.text()) as unknown as T;
+}
+
+async function dateiHolen(pfad: string): Promise<Blob> {
+  const antwort = await fetch(pfad, { credentials: "same-origin" });
+  if (!antwort.ok) {
+    let meldung: unknown = antwort.statusText;
+    try {
+      meldung = (await antwort.json()).detail ?? meldung;
+    } catch {
+      // Statustext reicht
+    }
+    throw new ApiError(String(meldung), antwort.status, meldung);
+  }
+  return antwort.blob();
 }
 
 function sshQuery(sshZielId?: string | null): string {
@@ -322,6 +337,20 @@ export const api = {
    * fehlgeschlagenen/abgebrochenen Lauf nicht alles neu tippen muss. */
   kiGeruestEingabe: (ordner: string) =>
     anfrage<KiGeruestRandbedingungen | null>(`/api/projects/${ordner}/geruest-ki/eingabe`),
+
+  /** Gerüst-Austausch (JSON): Export eines Projekts bzw. leere Vorlage als Blob
+   * (kein anfrage(), weil Datei-Download), Import legt ein NEUES Projekt an. */
+  geruestExport: (ordner: string): Promise<Blob> =>
+    dateiHolen(`/api/projects/${ordner}/geruest-export`),
+
+  geruestVorlage: (epoche: string): Promise<Blob> =>
+    dateiHolen(`/api/projects/geruest-vorlage?epoche=${encodeURIComponent(epoche)}`),
+
+  geruestImport: (daten: unknown, epoche: string) =>
+    anfrage<GeruestImportAntwort>("/api/projects/geruest-import", {
+      method: "POST",
+      body: JSON.stringify({ daten, epoche }),
+    }),
 
   geruestSchreiben: (ordner: string, inhalt: string) =>
     anfrage<{

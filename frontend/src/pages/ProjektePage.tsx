@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, MouseEvent } from "react";
 import { api } from "../api/client";
-import type { AutomatikZustand, EpocheKurz, ProjektKurz } from "../api/types";
+import type { AutomatikZustand, EpocheKurz, GeruestImportAntwort, ProjektKurz } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SyncPanel } from "../components/SyncPanel";
 import { Badge, Button, Card, CardTitle, Input, Label, Select } from "../components/ui";
+import { blobHerunterladen } from "../utils/download";
 import { epochenAnhaltspunkteAusArchitektTxt, leeresGeruestSkelett } from "../utils/geruestVorlage";
 
 function AutomatikBadge({ zustand }: { zustand: AutomatikZustand }) {
@@ -80,6 +81,13 @@ export function ProjektePage({
     zeitraum: null,
   });
   const [fehler, setFehler] = useState<string | null>(null);
+  // Gerüst-Import aus JSON (siehe backend/app/api/geruest_austausch.py)
+  const importDateiRef = useRef<HTMLInputElement>(null);
+  const [importDaten, setImportDaten] = useState<object | null>(null);
+  const [wirdImportiert, setWirdImportiert] = useState(false);
+  const [importFehler, setImportFehler] = useState<string | null>(null);
+  const [importInfo, setImportInfo] = useState<string | null>(null);
+  const [importErgebnis, setImportErgebnis] = useState<GeruestImportAntwort | null>(null);
   const [wirdAngelegt, setWirdAngelegt] = useState(false);
   const [wirdGeloescht, setWirdGeloescht] = useState<string | null>(null);
   const [loeschenAnfrage, setLoeschenAnfrage] = useState<ProjektKurz | null>(null);
@@ -529,6 +537,65 @@ export function ProjektePage({
     if (zweiteEpoche === name) setZweiteEpoche("");
   }
 
+  async function importDateiLesen(datei: File) {
+    setImportFehler(null);
+    setImportErgebnis(null);
+    setImportDaten(null);
+    setImportInfo(null);
+    try {
+      const daten = JSON.parse(await datei.text());
+      if (!daten || typeof daten !== "object" || Array.isArray(daten)) {
+        throw new Error("Die Datei muss ein JSON-Objekt enthalten.");
+      }
+      setImportDaten(daten);
+      // Epoche aus der Datei vorwaehlen, falls es sie hier gibt - sonst bleibt
+      // die Auswahl oben bestehen (und wird beim Import verwendet).
+      const wunsch = String((daten as { epoche?: unknown }).epoche ?? "").trim().toLowerCase().replace(/-/g, " ");
+      const treffer = wunsch
+        ? epochen.find((e) => e.name.toLowerCase().replace(/-/g, " ") === wunsch)
+        : undefined;
+      if (treffer) epocheAuswaehlen(treffer.name);
+      setImportInfo(
+        treffer
+          ? `Datei gelesen - Epoche "${treffer.anzeigename}" aus der Datei vorgewählt.`
+          : wunsch
+            ? `Datei gelesen - die Epoche "${String((daten as { epoche?: unknown }).epoche)}" aus der Datei gibt es hier nicht, es wird die oben gewählte Epoche verwendet.`
+            : "Datei gelesen - es wird die oben gewählte Epoche verwendet.",
+      );
+    } catch (e) {
+      setImportFehler(`Keine gültige JSON-Datei: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  async function importieren() {
+    if (!importDaten || !epoche) return;
+    setWirdImportiert(true);
+    setImportFehler(null);
+    setImportErgebnis(null);
+    try {
+      const antwort = await api.geruestImport(importDaten, epoche);
+      onProjekteGeaendert();
+      setImportDaten(null);
+      setImportInfo(null);
+      if (importDateiRef.current) importDateiRef.current.value = "";
+      if (antwort.hinweise.length === 0) onProjektAuswaehlen(antwort.ordner);
+      else setImportErgebnis(antwort);
+    } catch (e) {
+      setImportFehler(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWirdImportiert(false);
+    }
+  }
+
+  async function vorlageHerunterladen() {
+    setImportFehler(null);
+    try {
+      blobHerunterladen("geruest-vorlage.json", await api.geruestVorlage(epoche));
+    } catch (e) {
+      setImportFehler(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function anlegen() {
     if (!epoche) return;
     setWirdAngelegt(true);
@@ -855,6 +922,53 @@ export function ProjektePage({
           <Button onClick={anlegen} disabled={wirdAngelegt || !epoche}>
             {wirdAngelegt ? "Wird angelegt..." : "Anlegen"}
           </Button>
+
+          <div className="space-y-2 border-t border-border pt-3">
+            <Label>Oder: Gerüst aus JSON-Datei importieren</Label>
+            <p className="text-xs text-text-muted">
+              Legt ein NEUES Projekt in der oben gewählten Epoche an - mit Kapitelplan, Figuren (auch im Personen-Fundus),
+              Konflikt usw. Die Datei kann von Hand oder von einer fremden KI ausgefüllt werden; die Anleitung steht
+              oben in der Datei.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={importDateiRef}
+                type="file"
+                accept=".json,application/json"
+                className="text-xs text-text-muted file:mr-2 file:rounded-lg file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs file:text-text"
+                onChange={(e) => {
+                  const datei = e.target.files?.[0];
+                  if (datei) void importDateiLesen(datei);
+                }}
+              />
+              <Button variant="secondary" onClick={importieren} disabled={!importDaten || wirdImportiert || !epoche}>
+                {wirdImportiert ? "Importiert..." : "Importieren"}
+              </Button>
+              <Button variant="secondary" onClick={vorlageHerunterladen} disabled={!epoche}>
+                Leere Vorlage (JSON)
+              </Button>
+            </div>
+            {importInfo && <p className="text-xs text-text-muted">{importInfo}</p>}
+            {importFehler && <p className="whitespace-pre-line text-sm text-red-400">{importFehler}</p>}
+            {importErgebnis && (
+              <div className="rounded-lg border border-border bg-bg/40 p-3 text-xs text-text-muted">
+                <p className="font-medium text-text">
+                  „{importErgebnis.titel}“ importiert: {importErgebnis.kapitel} Kapitel, {importErgebnis.figuren_im_fundus}{" "}
+                  Figuren im Personen-Fundus.
+                </p>
+                {importErgebnis.hinweise.length > 0 && (
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {importErgebnis.hinweise.map((h) => (
+                      <li key={h}>{h}</li>
+                    ))}
+                  </ul>
+                )}
+                <Button className="mt-2" onClick={() => onProjektAuswaehlen(importErgebnis.ordner)}>
+                  Projekt öffnen
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       </Card>
 

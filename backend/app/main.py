@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import analysator, architekt, auth, benutzer, dokumentation, einstellungen, epochen, fundus, geruest_ki, orte, persona_modelle, pipeline, projects, ssh_targets, sync, wissen
+from app.api import analysator, architekt, auth, benutzer, dokumentation, einstellungen, epochen, fundus, geruest_austausch, geruest_ki, orte, persona_modelle, pipeline, projects, ssh_targets, sync, wissen
 from app.auth import get_current_admin, get_current_user
 from app.config import get_settings
 from app.core import analysator as an
@@ -124,6 +124,7 @@ app.include_router(auth.router)
 # router-weites dependencies=[...] noetig. Die uebrigen Router betreffen
 # keine Projekt-Daten und brauchen den Benutzer selbst nicht - dort reicht
 # der reine Seiteneffekt "ueberhaupt eingeloggt" (oder Dev-Bypass).
+app.include_router(geruest_austausch.router)
 app.include_router(projects.router)
 app.include_router(pipeline.router)
 app.include_router(architekt.router)

@@ -9,6 +9,7 @@ import { OrdnerUmbenennenDialog } from "../components/OrdnerUmbenennenDialog";
 import { KapitelplanEditor } from "../components/KapitelplanEditor";
 import { RahmenEditor } from "../components/RahmenEditor";
 import { Badge, Button } from "../components/ui";
+import { blobHerunterladen } from "../utils/download";
 import { ordnernameAusTitel, titelAusGeruest } from "../utils/geruestVorlage";
 import {
   geruestAusKapitelplanZusammenbauen,
@@ -468,6 +469,21 @@ export function GeruestPage({ ordner, projekt, onGeaendert, onOrdnerUmbenannt, o
             </Button>
             <Button variant="secondary" onClick={onInterviewStarten}>
               Interview neu führen
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                setAktionsFehler(null);
+                try {
+                  const blob = await api.geruestExport(ordner);
+                  blobHerunterladen(`${ordner.split("/").pop() ?? "projekt"}-geruest.json`, blob);
+                } catch (e) {
+                  setAktionsFehler(e instanceof Error ? e.message : String(e));
+                }
+              }}
+              title="Das gespeicherte Gerüst als JSON-Datei exportieren - zum Ausfüllen/Erweitern von Hand oder durch eine fremde KI (Anleitung steht oben in der Datei). Wieder importieren über Projekte → Neues Projekt anlegen."
+            >
+              Export (JSON)
             </Button>
             <Button
               variant="secondary"

@@ -305,6 +305,15 @@ export interface AnalysatorStatus {
   fehler: string | null;
 }
 
+// POST /api/projects/geruest-import (siehe backend/app/api/geruest_austausch.py)
+export interface GeruestImportAntwort {
+  ordner: string;
+  titel: string;
+  kapitel: number;
+  figuren_im_fundus: number;
+  hinweise: string[];
+}
+
 // POST /api/projects/{ordner}/geruest-ki/starten - Randbedingungen, aus denen
 // die KI einen Kapitelplan-Erstentwurf baut (siehe
 // backend/app/schemas.py:KiGeruestStartAnfrage und
