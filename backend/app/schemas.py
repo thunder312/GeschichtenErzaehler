@@ -158,6 +158,8 @@ class SSHZielAnlegenAnfrage(BaseModel):
     # (siehe app/core/bild_generierung.py) - None bedeutet: kein Pony-Modell
     # auf diesem KI-Ziel verfuegbar. bildki_port bleibt FLUX.
     bildki_port_pony: int | None = Field(default=None, ge=1, le=65535)
+    # Dritter sd-server-Port: Krea 2 Turbo (siehe app/core/bild_generierung.py).
+    bildki_port_krea2: int | None = Field(default=None, ge=1, le=65535)
     # Port + Token des athene-steuerung-Dienstes (Feature "KI- und
     # Speicherkontrolle", siehe app/core/athene_steuerung.py). Nur fuer
     # 'direct'-Ziele relevant; echte SSH-Ziele steuern per exec_command.
@@ -182,6 +184,7 @@ class SSHZielAntwort(BaseModel):
     remote_ollama_port: int
     bildki_port: int | None = None
     bildki_port_pony: int | None = None
+    bildki_port_krea2: int | None = None
     steuer_port: int | None = None
     # Token wird nie zurueckgegeben (nur ob einer hinterlegt ist).
     steuer_token_gesetzt: bool = False
@@ -483,8 +486,9 @@ class CoverGenerierenAnfrage(BaseModel):
     # Welches auf dem gewaehlten bild_ziel_id laufende Modell genutzt wird
     # (siehe app/core/bild_generierung.py/app/services.py:bild_basis_url):
     # "flux" = FLUX.1-schnell (Standard, restriktivere Cover-Prompt-Persona
-    # bleibt unberuehrt), "pony" = Pony Diffusion V6 XL + Realism-LoRA.
-    bild_modell: Literal["flux", "pony"] = "flux"
+    # bleibt unberuehrt), "pony" = Pony Diffusion V6 XL + Realism-LoRA,
+    # "krea2" = Krea 2 Turbo.
+    bild_modell: Literal["flux", "pony", "krea2"] = "flux"
 
 
 class CoverLogEintragAntwort(BaseModel):

@@ -128,6 +128,15 @@ PONY_SCORE_TAGS_PRAEFIX = (
 )
 
 
+# Drittes Bildmodell: Krea 2 Turbo (Q6_K-GGUF, Qwen3-VL-4B als Text-Encoder),
+# eigene sd-server-Instanz "sd-server-krea2" (PC, Port 7866). Wie FLUX.1-schnell
+# ein distilliertes Turbo-Modell: 8 Schritte, CFG 1.0 (Negativ-Prompt wirkungslos,
+# wird aber mitgeschickt), 1024x1024. Der Text-Encoder ist ein Sprachmodell -
+# natuerlichsprachliche englische Saetze funktionieren besser als Tag-Ketten.
+KREA2_SAMPLE_STEPS = 8
+KREA2_CFG_SCALE = 1.0
+
+
 def cover_generierung_parameter(modell: str, prompt_englisch: str) -> dict:
     """Liefert die Zusatz-Keyword-Argumente fuer generiere_cover() (sample_steps/
     sample_method/cfg_scale/lora) sowie den ggf. um PONY_SCORE_TAGS_PRAEFIX
@@ -142,6 +151,14 @@ def cover_generierung_parameter(modell: str, prompt_englisch: str) -> dict:
             "sample_method": PONY_SAMPLE_METHOD,
             "cfg_scale": PONY_CFG_SCALE,
             "lora": [{"path": PONY_LORA_PATH, "multiplier": PONY_LORA_MULTIPLIER}],
+        }
+    if modell == "krea2":
+        return {
+            "prompt": prompt_englisch,
+            "sample_steps": KREA2_SAMPLE_STEPS,
+            "sample_method": None,
+            "cfg_scale": KREA2_CFG_SCALE,
+            "lora": None,
         }
     return {
         "prompt": prompt_englisch,

@@ -233,6 +233,14 @@ def ollama_basis_url(settings: Settings, ssh_ziel_id: str | None):
             pass
 
 
+# Welche ssh_targets-Spalte den sd-server-Port des jeweiligen Bildmodells haelt.
+BILD_MODELL_PORT_SPALTE = {
+    "flux": "bildki_port",
+    "pony": "bildki_port_pony",
+    "krea2": "bildki_port_krea2",
+}
+
+
 @contextmanager
 def bild_basis_url(settings: Settings, ziel_id: str, modell: str = "flux"):
     """Liefert eine base_url fuer app/core/bild_generierung.py - Pendant zu
@@ -244,7 +252,9 @@ def bild_basis_url(settings: Settings, ziel_id: str, modell: str = "flux"):
     Realism-LoRA). Anders als bei Ollama gibt es hier KEIN implizites
     lokales Standardziel - ohne konfigurierten Port ist Bildgenerierung mit
     diesem Modell fuer dieses KI-Ziel schlicht nicht verfuegbar."""
-    spalte = "bildki_port" if modell == "flux" else "bildki_port_pony"
+    spalte = BILD_MODELL_PORT_SPALTE.get(modell)
+    if spalte is None:
+        raise HTTPException(400, f"Unbekanntes Bildmodell \"{modell}\".")
     row = db.ssh_ziel_lesen(settings.database_path, ziel_id)
     if row is None:
         raise HTTPException(404, "KI-Ziel nicht gefunden.")

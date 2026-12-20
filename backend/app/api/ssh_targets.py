@@ -115,6 +115,7 @@ def anlegen(anfrage: SSHZielAnlegenAnfrage, settings: Settings = Depends(get_set
         remote_ollama_port=anfrage.remote_ollama_port,
         bildki_port=anfrage.bildki_port,
         bildki_port_pony=anfrage.bildki_port_pony,
+        bildki_port_krea2=anfrage.bildki_port_krea2,
         steuer_port=anfrage.steuer_port,
     )
     row = db.ssh_ziel_lesen(settings.database_path, ziel_id)
@@ -160,6 +161,7 @@ def aktualisieren(ziel_id: str, anfrage: SSHZielAnlegenAnfrage,
         geheimnis=geheimnis, remote_ollama_port=anfrage.remote_ollama_port,
         bildki_port=anfrage.bildki_port,
         bildki_port_pony=anfrage.bildki_port_pony,
+        bildki_port_krea2=anfrage.bildki_port_krea2,
         steuer_port=anfrage.steuer_port,
     )
     row = db.ssh_ziel_lesen(settings.database_path, ziel_id)

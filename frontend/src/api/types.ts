@@ -75,6 +75,8 @@ export interface SSHZiel {
   // (siehe backend/app/core/bild_generierung.py) - null = kein Pony-Modell
   // auf diesem KI-Ziel verfuegbar. bildki_port bleibt FLUX.
   bildki_port_pony: number | null;
+  // Dritter sd-server-Port: Krea 2 Turbo - null = nicht verfuegbar.
+  bildki_port_krea2: number | null;
   // Port des athene-steuerung-Dienstes (Feature "KI- und Speicherkontrolle",
   // siehe athene/README.md) - null = dieses KI-Ziel kann Container/RAM nicht
   // fernsteuern. Nur fuer 'direct'-Ziele relevant.
@@ -97,6 +99,7 @@ export interface SSHZielEingabe {
   remote_ollama_port: number;
   bildki_port?: number | null;
   bildki_port_pony?: number | null;
+  bildki_port_krea2?: number | null;
   steuer_port?: number | null;
   // Leer = unveraendert lassen (analog zu Passwoertern); nur ein neu
   // eingegebener Token ueberschreibt.
@@ -127,7 +130,31 @@ export interface HostStatus {
 // backend/app/core/bild_generierung.py) - "flux" (Standard) = FLUX.1-schnell,
 // "pony" = Pony Diffusion V6 XL + Realism-LoRA (fotorealistisch, ohne die
 // Content-Einschraenkung des automatischen Prompt-Vorschlags).
-export type BildModell = "flux" | "pony";
+export type BildModell = "flux" | "pony" | "krea2";
+
+// Alle waehlbaren Bildmodelle: Anzeigename, zugehoeriges Port-Feld des KI-Ziels
+// und ein optionaler Hinweis. Neues Modell = hier + Backend-Mapping ergaenzen.
+export const BILD_MODELLE: {
+  wert: BildModell;
+  label: string;
+  portFeld: "bildki_port" | "bildki_port_pony" | "bildki_port_krea2";
+  hinweis?: string;
+}[] = [
+  { wert: "flux", label: "FLUX", portFeld: "bildki_port" },
+  {
+    wert: "pony",
+    label: "Pony (fotorealistisch)",
+    portFeld: "bildki_port_pony",
+    hinweis:
+      "Nutzt Pony Diffusion V6 XL + Realism-LoRA - unterliegt NICHT der sonst automatisch gesetzten Content-Einschränkung des Prompt-Vorschlags.",
+  },
+  { wert: "krea2", label: "Krea 2 Turbo", portFeld: "bildki_port_krea2" },
+];
+
+/** Bildmodelle, die auf dem gegebenen KI-Ziel einen Port konfiguriert haben. */
+export function verfuegbareBildModelle(ziel: Pick<SSHZiel, "bildki_port" | "bildki_port_pony" | "bildki_port_krea2"> | undefined) {
+  return ziel ? BILD_MODELLE.filter((m) => ziel[m.portFeld] != null) : [];
+}
 
 export interface SSHTestErgebnis {
   erfolgreich: boolean;

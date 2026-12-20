@@ -26,6 +26,7 @@ const LEERES_FORMULAR: SSHZielEingabe = {
   remote_ollama_port: 11434,
   bildki_port: null,
   bildki_port_pony: null,
+  bildki_port_krea2: null,
   steuer_port: null,
   steuer_token: "",
 };
@@ -411,6 +412,7 @@ function KiZieleCard({ sshZiele, onGeaendert }: KiZieleCardProps) {
       remote_ollama_port: z.remote_ollama_port,
       bildki_port: z.bildki_port,
       bildki_port_pony: z.bildki_port_pony,
+      bildki_port_krea2: z.bildki_port_krea2,
       steuer_port: z.steuer_port,
       steuer_token: "",
     });
@@ -538,6 +540,7 @@ function KiZieleCard({ sshZiele, onGeaendert }: KiZieleCardProps) {
                 </span>
                 {z.bildki_port != null && <Badge>🎨 FLUX</Badge>}
                 {z.bildki_port_pony != null && <Badge>🎨 Pony</Badge>}
+                {z.bildki_port_krea2 != null && <Badge>🎨 Krea 2</Badge>}
                 {(z.steuer_port != null || z.auth_method !== "direct") && <Badge>🧠 Steuerung</Badge>}
               </div>
               <div className="flex shrink-0 gap-1.5">
@@ -739,6 +742,18 @@ function KiZieleCard({ sshZiele, onGeaendert }: KiZieleCardProps) {
               value={formular.bildki_port_pony ?? ""}
               placeholder="leer = kein Pony-Modell auf diesem Ziel"
               onChange={(e) => feld("bildki_port_pony", e.target.value ? Number(e.target.value) : null)}
+            />
+          </div>
+
+          <div>
+            <Label>Bild-Generierung Port Krea 2 Turbo (optional, dritte sd-server-Instanz)</Label>
+            <Input
+              type="number"
+              min={1}
+              max={65535}
+              value={formular.bildki_port_krea2 ?? ""}
+              placeholder="leer = kein Krea-2-Modell auf diesem Ziel"
+              onChange={(e) => feld("bildki_port_krea2", e.target.value ? Number(e.target.value) : null)}
             />
           </div>
 

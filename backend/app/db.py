@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS ssh_targets (
     -- app/core/bild_generierung.py) - NULL bedeutet: kein Pony-Modell auf
     -- diesem KI-Ziel verfuegbar. bildki_port bleibt das FLUX-Modell.
     bildki_port_pony INTEGER,
+    -- Dritter sd-server-Port: Krea 2 Turbo (siehe app/core/bild_generierung.py).
+    bildki_port_krea2 INTEGER,
     -- Port des athene-steuerung-Dienstes (Feature "KI- und Speicherkontrolle",
     -- siehe app/core/athene_steuerung.py + athene/steuerung/). NULL = dieses
     -- KI-Ziel kann seine Container/RAM nicht fernsteuern. Der zugehoerige
@@ -174,6 +176,10 @@ def init_db(db_path: Path) -> None:
         if "bildki_port_pony" not in spalten:
             conn.execute("ALTER TABLE ssh_targets ADD COLUMN bildki_port_pony INTEGER")
 
+        # Migration fuer das dritte Bildmodell (Krea 2 Turbo) - eigener Port.
+        if "bildki_port_krea2" not in spalten:
+            conn.execute("ALTER TABLE ssh_targets ADD COLUMN bildki_port_krea2 INTEGER")
+
         # Migration fuer das Feature "KI- und Speicherkontrolle" (Steuer-Dienst
         # auf dem KI-Host, siehe app/core/athene_steuerung.py).
         if "steuer_port" not in spalten:
@@ -225,6 +231,7 @@ def ssh_ziel_anlegen(db_path: Path, secret_key_path: Path, *, name: str, host: s
                       geheimnis: dict, remote_ollama_port: int,
                       bildki_port: int | None = None,
                       bildki_port_pony: int | None = None,
+                      bildki_port_krea2: int | None = None,
                       steuer_port: int | None = None) -> str:
     """geheimnis enthaelt je nach auth_method: {'password': '...'} oder
     {'private_key_pem': '...', 'passphrase': '...'} oder {} bei 'agent';
@@ -236,11 +243,11 @@ def ssh_ziel_anlegen(db_path: Path, secret_key_path: Path, *, name: str, host: s
         conn.execute(
             "INSERT INTO ssh_targets (id, name, host, port, username, "
             "auth_method, secret_encrypted, remote_ollama_port, bildki_port, "
-            "bildki_port_pony, steuer_port, created_at, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "bildki_port_pony, bildki_port_krea2, steuer_port, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (ziel_id, name, host, port, username, auth_method, verschluesselt,
-             remote_ollama_port, bildki_port, bildki_port_pony, steuer_port,
-             _jetzt(), _jetzt()),
+             remote_ollama_port, bildki_port, bildki_port_pony, bildki_port_krea2,
+             steuer_port, _jetzt(), _jetzt()),
         )
     return ziel_id
 
@@ -251,6 +258,7 @@ def ssh_ziel_aktualisieren(db_path: Path, secret_key_path: Path, ziel_id: str, *
                             remote_ollama_port: int,
                             bildki_port: int | None = None,
                             bildki_port_pony: int | None = None,
+                            bildki_port_krea2: int | None = None,
                             steuer_port: int | None = None) -> None:
     with _verbindung(db_path) as conn:
         if geheimnis is not None:
@@ -258,18 +266,20 @@ def ssh_ziel_aktualisieren(db_path: Path, secret_key_path: Path, ziel_id: str, *
             conn.execute(
                 "UPDATE ssh_targets SET name=?, host=?, port=?, username=?, "
                 "auth_method=?, secret_encrypted=?, remote_ollama_port=?, "
-                "bildki_port=?, bildki_port_pony=?, steuer_port=?, updated_at=? WHERE id=?",
+                "bildki_port=?, bildki_port_pony=?, bildki_port_krea2=?, steuer_port=?, "
+                "updated_at=? WHERE id=?",
                 (name, host, port, username, auth_method, verschluesselt,
-                 remote_ollama_port, bildki_port, bildki_port_pony, steuer_port,
-                 _jetzt(), ziel_id),
+                 remote_ollama_port, bildki_port, bildki_port_pony, bildki_port_krea2,
+                 steuer_port, _jetzt(), ziel_id),
             )
         else:
             conn.execute(
                 "UPDATE ssh_targets SET name=?, host=?, port=?, username=?, "
                 "auth_method=?, remote_ollama_port=?, bildki_port=?, "
-                "bildki_port_pony=?, steuer_port=?, updated_at=? WHERE id=?",
+                "bildki_port_pony=?, bildki_port_krea2=?, steuer_port=?, updated_at=? WHERE id=?",
                 (name, host, port, username, auth_method, remote_ollama_port,
-                 bildki_port, bildki_port_pony, steuer_port, _jetzt(), ziel_id),
+                 bildki_port, bildki_port_pony, bildki_port_krea2, steuer_port,
+                 _jetzt(), ziel_id),
             )
 
 
@@ -283,8 +293,8 @@ def ssh_ziele_auflisten(db_path: Path) -> list[sqlite3.Row]:
     with _verbindung(db_path) as conn:
         return conn.execute(
             "SELECT id, name, host, port, username, auth_method, secret_encrypted, "
-            "remote_ollama_port, bildki_port, bildki_port_pony, steuer_port, "
-            "favorit, created_at, updated_at "
+            "remote_ollama_port, bildki_port, bildki_port_pony, bildki_port_krea2, "
+            "steuer_port, favorit, created_at, updated_at "
             "FROM ssh_targets ORDER BY favorit DESC, name"
         ).fetchall()
 

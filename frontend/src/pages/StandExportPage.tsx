@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
+import { BILD_MODELLE, verfuegbareBildModelle } from "../api/types";
 import type { BildModell, CoverLogEintrag, ProjektDetail, SSHZiel } from "../api/types";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Badge, Button, Card, CardTitle, Input, Label, Select, Textarea } from "../components/ui";
@@ -39,7 +40,7 @@ export function StandExportPage({
   // Aktion wiederholen kann, statt zu raten.
   const [letzteExportArt, setLetzteExportArt] = useState<"gesamt" | "zwischenstand" | null>(null);
 
-  const bildZiele = sshZiele.filter((z) => z.bildki_port != null || z.bildki_port_pony != null);
+  const bildZiele = sshZiele.filter((z) => verfuegbareBildModelle(z).length > 0);
   const [bildZielId, setBildZielId] = useState("");
   const bildZielAusgewaehlt = bildZiele.find((z) => z.id === bildZielId);
   const [bildModell, setBildModell] = useState<BildModell>("flux");
@@ -85,10 +86,10 @@ export function StandExportPage({
   // (z.B. beim Wechsel des Bild-KI-Ziels auf eines ohne Pony-Port).
   useEffect(() => {
     if (!bildZielAusgewaehlt) return;
-    const fluxVerfuegbar = bildZielAusgewaehlt.bildki_port != null;
-    const ponyVerfuegbar = bildZielAusgewaehlt.bildki_port_pony != null;
-    if (bildModell === "flux" && !fluxVerfuegbar && ponyVerfuegbar) setBildModell("pony");
-    else if (bildModell === "pony" && !ponyVerfuegbar && fluxVerfuegbar) setBildModell("flux");
+    const verfuegbar = verfuegbareBildModelle(bildZielAusgewaehlt);
+    if (verfuegbar.length > 0 && !verfuegbar.some((m) => m.wert === bildModell)) {
+      setBildModell(verfuegbar[0].wert);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bildZielId, sshZiele]);
 
@@ -379,35 +380,20 @@ export function StandExportPage({
             </div>
             <div className="mt-3">
               <Label>Bildmodell</Label>
-              <div className="flex flex-wrap gap-4">
-                {(
-                  [
-                    { wert: "flux" as BildModell, label: "FLUX", verfuegbar: bildZielAusgewaehlt?.bildki_port != null },
-                    { wert: "pony" as BildModell, label: "Pony (fotorealistisch)", verfuegbar: bildZielAusgewaehlt?.bildki_port_pony != null },
-                  ]
-                ).map((option) => (
-                  <label
-                    key={option.wert}
-                    className={`flex items-center gap-1.5 text-sm ${
-                      option.verfuegbar ? "text-text" : "text-text-muted opacity-50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="bildModell"
-                      value={option.wert}
-                      checked={bildModell === option.wert}
-                      disabled={!option.verfuegbar}
-                      onChange={() => setBildModell(option.wert)}
-                    />
-                    {option.label}
-                  </label>
+              <Select
+                value={bildModell}
+                onChange={(e) => setBildModell(e.target.value as BildModell)}
+                disabled={verfuegbareBildModelle(bildZielAusgewaehlt).length === 0}
+              >
+                {verfuegbareBildModelle(bildZielAusgewaehlt).map((m) => (
+                  <option key={m.wert} value={m.wert}>
+                    {m.label}
+                  </option>
                 ))}
-              </div>
-              {bildModell === "pony" && (
+              </Select>
+              {BILD_MODELLE.find((m) => m.wert === bildModell)?.hinweis && (
                 <p className="mt-1 text-xs text-text-muted">
-                  Nutzt Pony Diffusion V6 XL + Realism-LoRA - unterliegt NICHT der sonst
-                  automatisch gesetzten Content-Einschränkung des Prompt-Vorschlags.
+                  {BILD_MODELLE.find((m) => m.wert === bildModell)?.hinweis}
                 </p>
               )}
             </div>
@@ -565,6 +551,7 @@ export function StandExportPage({
                         </Badge>
                         {eintrag.modell === "pony" && <Badge>Pony</Badge>}
                         {eintrag.modell === "flux" && <Badge>FLUX</Badge>}
+                        {eintrag.modell === "krea2" && <Badge>Krea 2</Badge>}
                         {istAktiv && <Badge tone="green">Aktiv</Badge>}
                       </div>
                       <p className="text-text-muted">{eintrag.zeitpunkt.replace("T", " ").slice(0, 16)}</p>

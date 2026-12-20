@@ -219,3 +219,21 @@ def test_cover_aus_upload_normalisieren_lehnt_zu_grosse_datei_ab():
     zu_gross = b"\x00" * (1000)
     with pytest.raises(BildGenerierungFehler):
         cover_aus_upload_normalisieren(zu_gross, max_bytes=500)
+
+
+def test_cover_generierung_parameter_krea2_nutzt_turbo_werte():
+    from app.core.bild_generierung import (
+        KREA2_CFG_SCALE, KREA2_SAMPLE_STEPS, cover_generierung_parameter,
+    )
+    p = cover_generierung_parameter("krea2", "a castle at dawn")
+    assert p["prompt"] == "a castle at dawn"
+    assert p["sample_steps"] == KREA2_SAMPLE_STEPS == 8
+    assert p["cfg_scale"] == KREA2_CFG_SCALE == 1.0
+    assert p["lora"] is None
+
+
+def test_krea2_hat_port_spalte_und_container():
+    from app.core.athene_steuerung import BILD_MODELL_CONTAINER
+    from app.services import BILD_MODELL_PORT_SPALTE
+    assert BILD_MODELL_PORT_SPALTE["krea2"] == "bildki_port_krea2"
+    assert BILD_MODELL_CONTAINER["krea2"] == "sd-server-krea2"
