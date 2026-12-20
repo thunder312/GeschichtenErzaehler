@@ -124,13 +124,13 @@ statt `Athene (Tunnel)` wählen.
 Die Titelbild-Erzeugung wählt ihr Ziel unter „Bild-KI-Ziel“; angeboten werden nur KI-Ziele mit eingetragenem
 Bild-Port (Tab „KI-Ziele“, Felder FLUX-Port / Pony-Port). Für den PC:
 
-- **Dev (`PC (lokal)`):** FLUX-Port `7860`, Pony-Port `7861` eintragen (direkter Zugriff auf die Container).
+- **Dev (`PC (lokal)`):** FLUX-Port `7860`, Pony-Port `7861`, Krea-2-Port `7866` eintragen (direkter Zugriff auf die Container).
 - **Prod (`PC (Tunnel)`):** `strato-tunnel.ps1` leitet zusätzlich Strato `18333 -> PC 7860` (FLUX) und
-  `18334 -> PC 7861` (Pony) weiter. Dafür auf Strato in der `PermitOpen`-Zeile (`Match User tunnel`)
-  `localhost:18333 localhost:18334` ergänzen, `sudo sshd -t && sudo systemctl reload ssh`, die Aufgabe
+  `18334 -> PC 7861` (Pony) und `18335 -> PC 7866` (Krea 2 Turbo) weiter. Dafür auf Strato in der `PermitOpen`-Zeile (`Match User tunnel`)
+  `localhost:18333 localhost:18334 localhost:18335` ergänzen, `sudo sshd -t && sudo systemctl reload ssh`, die Aufgabe
   „Strato-Tunnel PC“ neu starten (Log zeigt `Stufe 0`), dann im Tab „KI-Ziele“ beim Ziel `PC (Tunnel)`
-  FLUX-Port `18333` und Pony-Port `18334` eintragen. Fehlt die PermitOpen-Ergänzung, läuft der Tunnel
-  automatisch ohne Bild-Ports weiter (`Stufe 1`).
+  FLUX-Port `18333`, Pony-Port `18334` und Krea-2-Port `18335` eintragen. Fehlt nur `18335` in PermitOpen,
+  läuft der Tunnel ohne Krea 2 weiter (`Stufe 1`), fehlen alle Bild-Ports, ohne Bild-KI (`Stufe 2`).
 - Mistral und eine FLUX-Bild-KI passen nicht gleichzeitig in 16 GB VRAM: mit dem Steuer-Dienst fragt die App
   vor dem Schreiben bzw. Bild-Start, ob laufende Container gestoppt/gestartet werden sollen.
 

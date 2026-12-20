@@ -9,10 +9,12 @@
 #                  "KI starten & Modelle scannen", siehe pc/steuerung-dienst.ps1)
 #                  Strato 127.0.0.1:18333  ->  PC 127.0.0.1:7860  (sd-server, FLUX)
 #                  Strato 127.0.0.1:18334  ->  PC 127.0.0.1:7861  (sd-server-pony)
+#                  Strato 127.0.0.1:18335  ->  PC 127.0.0.1:7866  (sd-server-krea2)
 # Alle Ports MÜSSEN auf Strato im "Match User tunnel"-Block bei PermitOpen
 # stehen, sonst bricht der Tunnel wegen ExitOnForwardFailure sofort ab. Fehlen
 # Ports, fällt das Skript stufenweise zurück, damit die KI weiter geht:
-#   Stufe 0 alles | Stufe 1 ohne Bild-KI (18333/18334) | Stufe 2 nur Ollama
+#   Stufe 0 alles | Stufe 1 ohne Krea 2 (18335) | Stufe 2 ohne Bild-KI
+#   (18333-18335) | Stufe 3 nur Ollama
 # (Log: "Stufe N"). Der Container-Port muss nicht laufen - der Tunnel steht
 # trotzdem; Bild-Anfragen scheitern dann nur, bis die Bild-KI gestartet ist.
 
@@ -24,8 +26,9 @@ $stufe = 0
 
 while ($true) {
     $weiterleitungen = @("-R", "18331:127.0.0.1:11434")
-    if ($stufe -le 1) { $weiterleitungen += @("-R", "18332:127.0.0.1:7862") }
-    if ($stufe -eq 0) { $weiterleitungen += @("-R", "18333:127.0.0.1:7860", "-R", "18334:127.0.0.1:7861") }
+    if ($stufe -le 2) { $weiterleitungen += @("-R", "18332:127.0.0.1:7862") }
+    if ($stufe -le 1) { $weiterleitungen += @("-R", "18333:127.0.0.1:7860", "-R", "18334:127.0.0.1:7861") }
+    if ($stufe -eq 0) { $weiterleitungen += @("-R", "18335:127.0.0.1:7866") }
     "$(Get-Date -Format s) Tunnel startet (Stufe $stufe)" | Add-Content $log
     $start = Get-Date
     $zeilen = @(& $ssh -N `
@@ -40,7 +43,7 @@ while ($true) {
     $zeilen | Add-Content $log
     # Schlug sofort ein Port-Forwarding fehl, fehlt auf Strato vermutlich
     # PermitOpen für einen der neuen Ports -> eine Stufe weniger weiterleiten.
-    if ($stufe -lt 2 -and ((Get-Date) - $start).TotalSeconds -lt 20 -and ($zeilen -match "forwarding failed")) {
+    if ($stufe -lt 3 -and ((Get-Date) - $start).TotalSeconds -lt 20 -and ($zeilen -match "forwarding failed")) {
         $stufe++
         "$(Get-Date -Format s) Port-Forwarding abgelehnt (PermitOpen auf Strato fehlt?) - weiter mit Stufe $stufe" | Add-Content $log
     }
