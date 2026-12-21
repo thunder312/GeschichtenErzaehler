@@ -44,6 +44,7 @@ from app.core import languagetool as lt
 from app.core import projekt_dateien as pd
 from app.core import sprachregeln
 from app.core import kapitelgrenze
+from app.core import leitwoerter
 from app.core import zwei_aufruf
 from app.core import ssh_manager
 from app.core.befunde_merge import (
@@ -497,7 +498,51 @@ Schreibweise. Eine Figur heißt im ganzen Kapitel gleich; vertausche oder
 erfinde keine Namen für Hauptfiguren. Erfinde keine neue Nebenfigur, wenn eine
 bereits vorhandene Figur die Rolle erfüllen kann (Vertrauensperson, Bote,
 Wache, Retter, Begleiter). Eine neue Nebenfigur nur, wenn die Handlung sie
-zwingend braucht; sie bleibt dann im ganzen Kapitel unter demselben Namen."""
+zwingend braucht; sie bleibt dann im ganzen Kapitel unter demselben Namen.
+
+## Rollen, Wiederkehr und Auftritte von Nebenfiguren (gilt immer)
+- Kirchliche Amtshandlungen (Trauung, Taufe, Segen, Beichte, Letzte Ölung,
+  Begräbnis) führt IMMER ein Geistlicher aus (Pfarrer, Priester, Pater). Nie
+  eine Hebamme, Köchin, Heilerin oder ein Handwerker. Steht im Kapitelplan eine
+  Nebenfigur ohne Beruf als "Zeugin/Unterstützerin", gibst du ihr keine
+  Amtsrolle, die ihr nicht zusteht; die Amtshandlung übernimmt dann ein
+  Pfarrer, den du kurz einführst.
+- Eine Nebenfigur, die der Plan oder der Stand mit einem Beruf nennt, behält
+  diesen Beruf und ihre Befugnisse. Gib einer Nebenfigur keinen neuen Beruf.
+- Eine Nebenfigur, die du selbst einführst (z.B. ein Bäcker), tritt höchstens
+  EINMAL pro Geschichte auf, um die Handlung zu unterbrechen oder etwas zu
+  bringen, und nur, wenn der Plan es verlangt. Sie kommt nicht in jedem Kapitel
+  wieder mit demselben Anliegen. Eine Unterbrechung einer Liebesszene durch
+  Besuch oder Klopfen ist kein Stilmittel für jedes Kapitel.
+- Aufträge und Lieferungen folgen einer klaren Logik: Der Handwerker fertigt
+  oder repariert, der Auftraggeber bringt das Rohmaterial oder das defekte
+  Stück und holt das fertige Stück ab. Bringt jemand etwas, holt er es nicht
+  zugleich ab. Benenne Gegenstände konkret (Ofentür, Backschieber, Schürhaken,
+  Hufeisen), nie als Sammelwort wie "Eisen" oder "Zeug".
+
+## Szenen- und Ortslogik (gilt immer)
+- Verlässt eine Figur die Szene oder den Raum ("Ich muss zurück zur Arbeit",
+  "Mit diesen Worten verließ er die Küche"), ist sie danach NICHT mehr
+  anwesend: Sie spricht nicht, handelt nicht und wird nicht beschrieben, bis
+  ein Satz ihre Rückkehr erzählt ("Daniel kam zurück ..."). Eine Figur, die
+  sich verabschiedet hat, erklärt nicht im nächsten Absatz weiter.
+- Ein Szenenwechsel steht im Text ausdrücklich da (Ortswechsel, Zeitsprung),
+  nie durch bloßes Weiterreden am neuen Ort.
+
+## Vollständige Sätze (gilt immer)
+Jeder Satz hat Subjekt und Prädikat und eine zusammenhängende Satzstellung.
+Keine abgebrochenen Satzanfänge, keine doppelten Satzteile ("Und du bist das
+Mädchen... Und du bist das Mädchen"), keine eingeschobenen Fragmente.
+Prüfe vor der Ausgabe jede wörtliche Rede auf Anführungszeichen, die geöffnet
+und wieder geschlossen werden.
+
+## Abgenutzte Gefühls-Wörter (gilt immer)
+"Sicherheit", "Geborgenheit", "Angst", "Hoffnung" und "Vertrauen" sind
+abstrakte Gefühlswörter. Benutze jedes davon höchstens einmal pro Kapitel und
+zeige das Gefühl lieber durch eine konkrete Handlung. Erkläre nicht in jedem
+Kapitel erneut, dass sich eine Figur sicher oder geborgen fühlt oder Angst vor
+dem Urteil anderer hat; wenn der Stand oder die Chronik das schon festhält,
+setze es voraus und erzähle etwas Neues."""
 
 
 def _autor_system_prompt(projekt_root: Path) -> str:
@@ -1014,6 +1059,9 @@ async def _kapitel_schreiben_kern(
         f"=== CHRONIK DER BISHERIGEN KAPITEL (bereits erzählt - nicht wiederholen) ===\n{chronik}\n\n"
         if chronik else ""
     )
+    # Abgenutzte Gefuehlswoerter (Sicherheit/Geborgenheit/Angst ...) aus den
+    # bisherigen Kapiteln - haengt am chronik_block, damit beide Haelften sie sehen.
+    chronik_block += leitwoerter.hinweisblock(projekt, n - 1)
     anschluss = _anschluss_block(geruest_text, n)
     anschluss_block = f"{anschluss}\n\n" if anschluss else ""
     geruest_prompt = _geruest_fuer_autor(geruest_text, n)

@@ -47,6 +47,10 @@ Krimi- oder Intrigenstrangs ausdrücklich aufführen.
 Alles, was künftig konsistent bleiben muss: Augenfarbe, Haarfarbe, Namen von
 Pferden, Dienern und Orten, Kleidungsstücke, Geldbeträge, Wetter, Räume
 und ihre Einrichtung.
+Nebenfiguren mit Namen, Beruf, Anliegen und Kapitel ihres Auftritts, z.B.
+"Johannes, Bäcker: Kap. 6 und 7 bei Daniel wegen Ofenteilen" - so lässt sich
+später erkennen, wenn dieselbe Nebenfigur zu oft mit demselben Anliegen
+wiederkehrt. Wer ein Geistlicher ist (Pfarrer, Pater), steht mit Titel da.
 
 ## Bereits erzählte Ereignisse
 Pro Kapitel EIN Stichpunkt je abgeschlossenem Handlungsschritt (wer tut was, wo),

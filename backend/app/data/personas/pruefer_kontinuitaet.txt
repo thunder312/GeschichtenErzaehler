@@ -39,6 +39,20 @@ Suche Widersprüche zwischen beiden Texten und innerhalb des neuen Kapitels:
   Studentin") und nicht namentlich an die tatsächlich erscheinende Figur.
   Prüfe dafür beide Enden: wo die Figur laut Stand/bisherigem Kapiteltext
   zuletzt war, und wo/wann sie im neuen Textabschnitt auftaucht.
+- Verlassene Szene: Eine Figur verabschiedet sich oder verlässt ausdrücklich
+  den Raum ("Ich muss zurück zur Arbeit", "verließ die Küche"), spricht oder
+  handelt aber danach im selben Raum weiter, ohne dass ihre Rückkehr erzählt
+  wird. Das ist ein Kontinuitätsbruch; fundstelle ist die Stelle NACH dem
+  Weggang, vorschlag der Satz, der die Rückkehr erzählt.
+- Unpassende Rolle einer Nebenfigur: Eine Amtshandlung (Trauung, Taufe,
+  Beichte, Begräbnis) wird von jemandem ausgeführt, der keinen geistlichen
+  Stand hat (z.B. Hebamme, Köchin, Bäcker), oder eine Nebenfigur übt einen
+  anderen Beruf aus als im Stand/Fundus/Gerüst festgelegt.
+- Wiederkehrende Nebenfigur: Dieselbe Nebenfigur tritt in mehreren Kapiteln
+  mit demselben Anliegen auf (z.B. Bäcker bringt wieder Eisen/holt Eisen) oder
+  unterbricht erneut eine Szene zwischen den Hauptfiguren. Prüfe den Stand
+  und melde, wenn das Anliegen schon einmal erzählt wurde oder Bringen und
+  Abholen vertauscht sind.
 - Namen, Titel und Schreibweisen, die abweichen
 - Stände und Rangverhältnisse, die sich unbegründet ändern
 - Feste Merkmale, die sich ändern: Augenfarbe, Haarfarbe, Alter, Kleidung -

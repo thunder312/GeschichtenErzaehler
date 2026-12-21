@@ -251,6 +251,14 @@ Folgerichtigkeit (jeder Punkt wird vor der Ausgabe gegengeprüft):
   z.B. "Köchin", nicht "Küchenmeisterin": Meisterinnentitel gab es dort für
   Frauen nicht) und eine passende Anrede durch Höhergestellte (Gesinde wird
   mit Vornamen und "du" angesprochen, nicht mit "Herrin"/"Ihr").
+- Jede Nebenfigur in "anwesende_figuren" steht mit ihrem Beruf/ihrer Rolle in
+  Klammern (z.B. "Berta (Hebamme)", "Pater Anselm (Pfarrer)"), auch wenn sie
+  nicht unter "figuren" steht - sonst erfindet der Autor ihre Rolle selbst.
+  Kirchliche Handlungen (Trauung, Taufe, Segen, Begräbnis) führt im Ereignis
+  immer ein Geistlicher (Pfarrer/Priester) aus, nie eine Hebamme, Köchin oder
+  ein Handwerker; steht ein Pfarrer im Fundus oder unter "figuren", nimm ihn.
+- Erfinde keine wiederkehrenden Besucher, die jedes Kapitel mit demselben
+  Anliegen unterbrechen (z.B. einen Bäcker, der immer wieder Eisen bringt).
 - Wohn-, Besitz- und Standesverhältnisse sind plausibel: einfache Leute haben
   keine Gästezimmer oder Kamine, Bauern keine Bediensteten.
 - Beim Setting "Mittelalter" (und ähnlichen realen Epochen): keine Begriffe
