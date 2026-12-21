@@ -1114,7 +1114,8 @@ async def _kapitel_schreiben_kern(
 
     await on_event({
         "phase": "autor", "typ": "start",
-        "modell": ROLLEN[autor_rolle]["modell"], "ziel_woerter": ziel,
+        "modell": rollen_modell_override(settings, autor_rolle) or ROLLEN[autor_rolle]["modell"],
+        "ziel_woerter": ziel,
     })
     text, autor_meta = await _autor_aufruf(prompt_1)
     if haelften is not None:
