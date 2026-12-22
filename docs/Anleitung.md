@@ -90,6 +90,48 @@ Beim Anlegen wählst du außerdem, **wie das Gerüst entstehen soll**:
   Weg gibt es auch später als Button **„✨ KI-Entwurf“** im Gerüst-Editor
   (z. B. um ein Gerüst komplett neu würfeln zu lassen).
 
+**Gerüst als JSON-Datei austauschen (Export / Import).** Das Gerüst lässt
+sich als Datei herausgeben, außerhalb der App von Hand oder von einer
+fremden KI (ChatGPT, Gemini, …) ausfüllen und danach als **neues Projekt**
+wieder einlesen:
+
+1. Im Tab **Projekte** unter „Neues Projekt anlegen“ den Button **„Leere
+   Vorlage (JSON)“** klicken. Die Datei enthält zwei Beispielkapitel, eine
+   Beispielfigur und ganz oben das Feld `_anleitung` — JSON kennt keine
+   Kommentare, deshalb steht die Anleitung für die KI dort. Die Datei
+   einer KI geben mit dem Auftrag, sie für die eigene Geschichtsidee
+   auszufüllen. (Ein bestehendes Gerüst lässt sich im Tab **Architekt /
+   Gerüst** über **„Export (JSON)“** im selben Format herausgeben, um es
+   extern weiterzubearbeiten.)
+2. Die ausgefüllte Datei unter **„Oder: Gerüst aus JSON-Datei
+   importieren“** auswählen und **„Importieren“** klicken. Die Epoche aus
+   der Datei wird vorgewählt, falls es sie gibt; sonst gilt die Auswahl im
+   Formular darüber.
+
+Was dabei wichtig ist:
+
+- **Kapitel und Figuren sind beliebig erweiterbar**: einen Kapitel- bzw.
+  Figurenblock kopieren, ein Komma setzen, neu ausfüllen. Die
+  Kapitelnummern vergibt der Import selbst.
+- **Die Felder pro Kapitel sind fest** (Titel, Ort, Anwesende Figuren,
+  Ereignis, Zielwortzahl, Funktion im Spannungsbogen, Stand der
+  Liebeshandlung, Zustand am Kapitelende, optional Vergangene Zeit). Jedes
+  Kapitel braucht alle Pflichtfelder. Selbst erfundene Feldnamen werden
+  verworfen; zusätzlichen Inhalt nimmt das Feld `weitere_abschnitte` auf.
+- Fehlt ein Pflichtfeld oder ist ein Wert ungültig (z. B. keine Jahreszahl,
+  unbekannte Funktion im Spannungsbogen), lehnt der Import die Datei ab und
+  listet jeden Fehler einzeln auf. Hinweise, etwa auf eine Figur, die in
+  einem Kapitel vorkommt, aber nicht in der Figurenliste steht, erscheinen
+  nach dem Import.
+- Ein Import legt **immer ein neues Projekt** an und überschreibt nie ein
+  bestehendes. Alle Figuren landen zusätzlich im **Personen-Fundus** der
+  Epoche; die Ausgangslage wird zum Stand vor Kapitel eins. Verbotsliste
+  und Stilproben ersetzen die Vorgaben der Epoche nur, wenn die Datei Text
+  dafür enthält.
+- Die unausgefüllte Vorlage ist bewusst nicht importierbar (Platzhalter in
+  eckigen Klammern). Geschichten mit Zeitsprung (zweite Epoche) werden
+  nicht unterstützt.
+
 Ein vierter Weg ist der Tab **🔬 Analysator** (Abschnitt weiter unten): eine
 bestehende Fremdgeschichte importieren und daraus ein Projekt ableiten.
 

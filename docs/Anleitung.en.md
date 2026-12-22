@@ -94,6 +94,45 @@ When creating the project you also choose **how the outline should come about**:
   The same path is also available later as the **"✨ KI-Entwurf"** button in
   the outline editor (e.g. to re-roll an outline completely).
 
+**Exchanging the outline as a JSON file (export / import).** The outline can
+be exported as a file, filled in outside the app by hand or by a foreign AI
+(ChatGPT, Gemini, …), and then read back in as a **new project**:
+
+1. In the **Projekte** (Projects) tab, under "Neues Projekt anlegen" (Create
+   new project), click **"Leere Vorlage (JSON)"** (Empty template). The file
+   contains two example chapters, one example character and, at the very
+   top, the field `_anleitung` (instructions) — JSON has no comments, so the
+   instructions for the AI live there. Give the file to an AI with the task
+   of filling it in for your story idea. (An existing outline can be
+   exported in the same format via **"Export (JSON)"** in the
+   **Architekt / Gerüst** tab, to continue working on it externally.)
+2. Select the filled-in file under **"Oder: Gerüst aus JSON-Datei
+   importieren"** (Or: import outline from JSON file) and click
+   **"Importieren"**. The era from the file is preselected if it exists;
+   otherwise the selection in the form above applies.
+
+What matters:
+
+- **Chapters and characters can be extended freely**: copy a chapter or
+  character block, add a comma, fill it in anew. The import assigns the
+  chapter numbers itself.
+- **The fields per chapter are fixed** (title, place, characters present,
+  event, target word count, function in the arc of suspense, state of the
+  romance, state at chapter end, optionally elapsed time). Every chapter
+  needs all required fields. Invented field names are discarded; additional
+  content goes into the field `weitere_abschnitte`.
+- If a required field is missing or a value is invalid (e.g. not a year,
+  unknown function in the arc), the import rejects the file and lists every
+  error individually. Notes, e.g. about a character who appears in a chapter
+  but not in the character list, appear after the import.
+- An import **always creates a new project** and never overwrites an
+  existing one. All characters additionally land in the era's **Personen-
+  Fundus** (character pool); the starting situation becomes the state before
+  chapter one. Ban list and style samples replace the era's defaults only if
+  the file contains text for them.
+- The blank template is deliberately not importable (placeholders in square
+  brackets). Stories with a time jump (second era) are not supported.
+
 A fourth path is the **🔬 Analysator** (Analyzer) tab (section further
 below): import an existing outside story and derive a project from it.
 
