@@ -41,6 +41,15 @@ class ChatEvent:
 MODELLE_OHNE_DENKEN = ("gemma4:26b",)
 
 
+# Obergrenze fuer Pruefer-Antworten ohne Denken. Die 12288 aus rollen.py sind
+# fuer das Denken bemessen; gemma4:26b faehrt sich ohne Denken gelegentlich im
+# selben Fund fest und lief dann ~4,5 Minuten bis zum Limit. Normale Antworten:
+# hoechstens ~1000 Token (Messung 2026-12-22). Die vollstaendigen Eintraege
+# einer abgeschnittenen Antwort rettet pruef_schema.py.
+PRUEFER_ROLLEN = ("anachronismus", "kontinuitaet", "satzbau", "lektor")
+PRUEFER_NUM_PREDICT_OHNE_DENKEN = 4096
+
+
 def denken_an(rolle: str, modell: str, think: bool | None = None) -> bool:
     """think=None: Vorgabe der Rolle; explizit False nur fuer den Rueckfall in
     sammle_antwort()."""
@@ -69,6 +78,10 @@ async def chat_stream(
         optionen.update(ueberschreibe)
 
     modell = modell_override or cfg["modell"]
+    if rolle in PRUEFER_ROLLEN and modell.startswith(MODELLE_OHNE_DENKEN):
+        optionen["num_predict"] = min(
+            optionen.get("num_predict", PRUEFER_NUM_PREDICT_OHNE_DENKEN), PRUEFER_NUM_PREDICT_OHNE_DENKEN,
+        )
     payload = {
         "model": modell,
         "messages": [
