@@ -336,6 +336,9 @@ class BefundeAntwort(BaseModel):
     erzeugt_am: str
     jahr: str | None
     befunde: list[Befund]
+    # Pruefungen, die ausgefallen sind (Ollama-Abbruch "token repeat limit") -
+    # die uebrigen Funde gelten trotzdem, siehe pipeline._pruefe_kapitel.
+    uebersprungene_pruefungen: list[str] = []
     # SHA-256 des Kapiteltexts, gegen den die start/end-Offsets in `befunde`
     # berechnet wurden - erlaubt es, beim spaeteren Lesen (befunde_lesen())
     # zu erkennen, ob der Kapiteltext seither ueberschrieben wurde und die

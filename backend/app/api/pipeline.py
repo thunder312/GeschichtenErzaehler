@@ -738,16 +738,33 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
     # freiformuliertes Markdown/Fliesstext zu interpretieren.
     anrede = g.anrede_abschnitt_erkennen(geruest_text)
 
+    uebersprungen: list[str] = []
+
+    async def _pruefer(name: str, aufruf) -> tuple[str | None, dict]:
+        # Faehrt sich EIN Pruefer in Wiederholungen fest (auch nach dem zweiten
+        # Versuch in sammle_antwort), faellt nur diese Pruefung aus. Frueher
+        # scheiterte die ganze Pruefung, und der Automatikmodus schrieb das
+        # fertige Kapitel neu (Lauf 2026-12-22, Kapitel 3). Andere Fehler
+        # (Ollama nicht erreichbar usw.) brechen weiterhin ab.
+        try:
+            return await aufruf
+        except HTTPException as e:
+            if "token repeat limit" not in str(e.detail):
+                raise
+            logging.getLogger(__name__).warning("Kapitel %s: %s uebersprungen: %s", n, name, e.detail)
+            uebersprungen.append(name)
+            return None, {}
+
     def _anrede_aufrufe():
         # Erst beim Aufruf erzeugt, damit im nur_lektorat-Zweig keine nie
         # erwartete Coroutine entsteht.
         if not anrede:
             return []
-        return [_sammle_stream(
+        return [_pruefer("Anrede-Prüfer", _sammle_stream(
             settings, base_url, "kontinuitaet", ANREDE_PRUEFER_PERSONA,
             f"=== ANREDE-KONVENTIONEN ===\n{anrede}\n\n=== KAPITELTEXT ===\n{kapiteltext}",
             format="json",
-        )]
+        ))]
 
     satzbau_persona = pd.persona_lesen(projekt.parent, "pruefer_satzbau")
     satzbau_abschnitte = _text_in_abschnitte_teilen(kapiteltext)
@@ -763,12 +780,12 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
 
     def _lektor_aufrufe():
         return [
-            _sammle_stream(
+            _pruefer(f"Lektor (Abschnitt {i})", _sammle_stream(
                 settings, base_url, "lektor", lektor_persona,
                 f"=== FIGUREN / GERUEST (nur Referenz) ===\n{lektor_kontext}\n\n=== KAPITELTEXT (Abschnitt) ===\n{abschnitt}",
                 format="json",
-            )
-            for abschnitt in lektor_abschnitte
+            ))
+            for i, abschnitt in enumerate(lektor_abschnitte, 1)
         ]
     # Deterministische Regeln fuer Fehler, die der LLM-Lektor nachweislich
     # uebersieht (siehe app/core/sprachregeln.py) - ohne KI-Aufruf.
@@ -786,31 +803,32 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
         )
         roh_befunde = []
         for (lektor_text, _) in lektor_antworten:
-            roh_befunde += _lektor_roh_befunde(kapiteltext, lektor_text)
+            if lektor_text is not None:
+                roh_befunde += _lektor_roh_befunde(kapiteltext, lektor_text)
         roh_befunde += languagetool_funde + regel_funde
         roh_befunde += _zeichensetzung_roh_befunde(kapiteltext)
     else:
         ergebnisse = await asyncio.gather(
-            _sammle_stream(
+            _pruefer("Anachronismus-Prüfer", _sammle_stream(
                 settings, base_url, "anachronismus", pd.persona_lesen(projekt.parent, "pruefer_anachronismus"),
                 f"JAHR: {jahr}\n\n=== VERBOTSLISTE ===\n{verbote}{namen_block}\n\n=== KAPITELTEXT ===\n{kapiteltext}",
                 format="json",
-            ),
-            _sammle_stream(
+            )),
+            _pruefer("Kontinuitäts-Prüfer", _sammle_stream(
                 settings, base_url, "kontinuitaet", pd.persona_lesen(projekt.parent, "pruefer_kontinuitaet"),
                 f"=== STAND NACH DEM VORIGEN KAPITEL ===\n{vorher}{chronik_pruefer_block}{nebenstrang_block}{figuren_block}{vergangene_zeit_block}\n\n"
                 f"=== NEUES KAPITEL {n} ===\n{kapiteltext}{zusatzhinweis_block}{letztes_kapitel_block}",
                 format="json",
-            ),
+            )),
             lt.grammatik_befunde(kapiteltext, settings.languagetool_url),
             *_lektor_aufrufe(),
             *[
-                _sammle_stream(
+                _pruefer(f"Satzbau-Prüfer (Abschnitt {i})", _sammle_stream(
                     settings, base_url, "satzbau", satzbau_persona,
                     f"=== KAPITELTEXT ===\n{abschnitt}",
                     format="json",
-                )
-                for abschnitt in satzbau_abschnitte
+                ))
+                for i, abschnitt in enumerate(satzbau_abschnitte, 1)
             ],
             *_anrede_aufrufe(),
         )
@@ -821,17 +839,18 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
         satzbau_antworten = rest[:len(satzbau_abschnitte)]
         anrede_antworten = rest[len(satzbau_abschnitte):]
 
-        roh_befunde = (
-            _anachronismus_roh_befunde(kapiteltext, anachronismen_text)
-            + _kontinuitaet_roh_befunde(kapiteltext, kontinuitaet_text)
-            + [b for (text, _) in anrede_antworten for b in _kontinuitaet_roh_befunde(kapiteltext, text)]
-            + languagetool_funde
-            + regel_funde
-        )
+        roh_befunde = languagetool_funde + regel_funde
+        if anachronismen_text is not None:
+            roh_befunde = _anachronismus_roh_befunde(kapiteltext, anachronismen_text) + roh_befunde
+        for text in [kontinuitaet_text] + [t for (t, _) in anrede_antworten]:
+            if text is not None:
+                roh_befunde += _kontinuitaet_roh_befunde(kapiteltext, text)
         for (lektor_text, _) in lektor_antworten:
-            roh_befunde += _lektor_roh_befunde(kapiteltext, lektor_text)
+            if lektor_text is not None:
+                roh_befunde += _lektor_roh_befunde(kapiteltext, lektor_text)
         for (satzbau_text, _) in satzbau_antworten:
-            roh_befunde += _satzbau_roh_befunde(kapiteltext, satzbau_text)
+            if satzbau_text is not None:
+                roh_befunde += _satzbau_roh_befunde(kapiteltext, satzbau_text)
         roh_befunde += _zeichensetzung_roh_befunde(kapiteltext)
     # Zusaetzlich zur Deduplizierung INNERHALB jeder einzelnen Pruefer-
     # Antwort (siehe _ohne_eigene_duplikate) hier noch ein Durchgang UEBER
@@ -854,6 +873,7 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
     antwort = BefundeAntwort(
         kapitel=n, erzeugt_am=time.strftime("%Y-%m-%d %H:%M"), jahr=jahr, befunde=befunde,
         quelltext_sha256=hashlib.sha256(kapiteltext.encode("utf-8")).hexdigest(),
+        uebersprungene_pruefungen=uebersprungen,
     )
     if not nur_lektorat:
         pd.schreib(pd.befunde_datei(projekt, n), antwort.model_dump_json(indent=2))
@@ -1389,11 +1409,23 @@ def _automatik_log_zeile(payload: dict) -> str | None:
     if phase == "pruefen" and typ == "start":
         return "Prüfer laufen..."
     if phase == "pruefen" and typ == "done":
-        anzahl = len((payload.get("befunde") or {}).get("befunde", []))
-        return f"Prüfung fertig ({anzahl} Fund/Funde)."
+        befunde = payload.get("befunde") or {}
+        zeile = f"Prüfung fertig ({len(befunde.get('befunde', []))} Fund/Funde)."
+        ausgefallen = befunde.get("uebersprungene_pruefungen")
+        if ausgefallen:
+            zeile += f" ⚠ Übersprungen (Wiederholungs-Abbruch): {', '.join(ausgefallen)}."
+        return zeile
     if phase == "abgeschlossen":
         return "Kapitel gespeichert."
     return None
+
+
+def _ausgefallene_pruefungen_loggen(status: dict, stelle: str, befunde_antwort: BefundeAntwort) -> None:
+    if befunde_antwort.uebersprungene_pruefungen:
+        status["log"].append(
+            f"{stelle}: ⚠ Übersprungen (Wiederholungs-Abbruch): "
+            f"{', '.join(befunde_antwort.uebersprungene_pruefungen)}."
+        )
 
 
 def _automatik_stop_angefordert(status: dict, projekt_root: Path) -> bool:
@@ -1831,6 +1863,7 @@ async def _automatik_lauf(settings: Settings, projekt_root: Path, ssh_ziel_id: s
                         status, projekt_root, f"Prüfung von Kapitel {n}, Durchlauf {durchlauf}",
                     )
                     status["fehler_schritt"] = None
+                    _ausgefallene_pruefungen_loggen(status, f"Kapitel {n}, Durchlauf {durchlauf}", befunde_antwort)
                     befunde_dicts = [b.model_dump() for b in befunde_antwort.befunde]
                     korrigiert, protokoll_eintraege = automatik.befunde_anwenden(kapiteltext, befunde_dicts)
                     for eintrag in protokoll_eintraege:
@@ -1900,6 +1933,7 @@ async def _automatik_lauf(settings: Settings, projekt_root: Path, ssh_ziel_id: s
                         status, projekt_root, f"Lektorat-Nachlauf Kapitel {n}",
                     )
                     status["fehler_schritt"] = None
+                    _ausgefallene_pruefungen_loggen(status, f"Kapitel {n}, Lektorat-Nachlauf", nachlauf)
                     korrigiert, nachlauf_protokoll = automatik.befunde_anwenden(
                         kapiteltext, [b.model_dump() for b in nachlauf.befunde],
                     )
