@@ -93,3 +93,55 @@ def test_404_erzeugt_sprechende_fehlermeldung_mit_modellname():
     text = str(exc_info.value)
     assert "verschwunden:1b" in text
     assert "nicht verfügbar" in text
+
+
+def _fake_chat_stream_factory(aufrufe: list):
+    """Ersetzt chat_stream() in sammle_antwort(): mit Denken (think None/True)
+    leere Antwort (Budget im Thinking verbraucht), ohne Denken ein Text."""
+    async def _fake(base_url, rolle, system, user, **kw):
+        aufrufe.append(kw.get("think"))
+        text = "" if kw.get("think") is not False else '{"befunde": []}'
+        yield ollama_client.ChatEvent("done", text=text, meta={"done_reason": "length" if not text else "stop"})
+    return _fake
+
+
+def test_leere_antwort_bei_denk_rolle_wird_ohne_denken_wiederholt(monkeypatch):
+    aufrufe: list = []
+    monkeypatch.setattr(ollama_client, "chat_stream", _fake_chat_stream_factory(aufrufe))
+    text, meta = asyncio.run(ollama_client.sammle_antwort("http://x", "anachronismus", "s", "u"))
+    assert text == '{"befunde": []}'
+    assert aufrufe == [None, False]
+    assert meta["think_rueckfall"] is True
+
+
+def test_leere_antwort_ohne_denk_rolle_bleibt_fehler(monkeypatch):
+    aufrufe: list = []
+
+    async def _leer(base_url, rolle, system, user, **kw):
+        aufrufe.append(kw.get("think"))
+        yield ollama_client.ChatEvent("done", text="", meta={})
+
+    monkeypatch.setattr(ollama_client, "chat_stream", _leer)
+    with pytest.raises(OllamaFehler, match="Leere Antwort"):
+        asyncio.run(ollama_client.sammle_antwort("http://x", "autor", "s", "u"))
+    assert aufrufe == [None]
+
+
+def test_denk_rolle_bleibt_fehler_wenn_auch_ohne_denken_leer(monkeypatch):
+    async def _leer(base_url, rolle, system, user, **kw):
+        yield ollama_client.ChatEvent("done", text="", meta={})
+
+    monkeypatch.setattr(ollama_client, "chat_stream", _leer)
+    with pytest.raises(OllamaFehler, match="Leere Antwort"):
+        asyncio.run(ollama_client.sammle_antwort("http://x", "anachronismus", "s", "u"))
+
+
+def test_lektor_laeuft_ohne_denken_und_think_parameter_ueberschreibt_rolle():
+    asyncio.run(_sammle("lektor"))
+    assert _FakeAsyncClient.letzter_payload["think"] is False
+
+    async def _mit_think():
+        async for _ in chat_stream("http://x", "lektor", "s", "u", think=True):
+            pass
+    asyncio.run(_mit_think())
+    assert _FakeAsyncClient.letzter_payload["think"] is True

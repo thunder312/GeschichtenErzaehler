@@ -313,11 +313,11 @@ ROLLEN: dict[str, dict] = {
     },
     "lektor": {
         "modell": "gemma4",
-        # think=True seit der Umstellung auf Abschnitts-Aufrufe (siehe
-        # pipeline._pruefe_kapitel): bei ~2000 Zeichen pro Aufruf bleibt die
-        # Denkzeit vertretbar, und Numerus-/Konjunktivfehler werden damit
-        # deutlich zuverlaessiger gefunden.
-        "think": True,
+        # think=False: Live-Test 2026-12-22 mit gemma4:26b - mit Denken
+        # verbrauchte ein 2000-Zeichen-Abschnitt teils das gesamte Budget
+        # (12288 Tokens) ohne Antwort; ohne Denken 3-7 s mit plausiblen
+        # Funde. Numerus u.a. decken ausserdem feste Regeln (sprachregeln.py) ab.
+        "think": False,
         "optionen": {
             "temperature": 0.15,
             "top_p": 0.8,

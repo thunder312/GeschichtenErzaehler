@@ -43,6 +43,7 @@ async def chat_stream(
     timeout: float = 3600.0,
     format: dict | str | None = None,
     modell_override: str | None = None,
+    think: bool | None = None,
 ) -> AsyncIterator[ChatEvent]:
     if rolle not in ROLLEN:
         raise OllamaFehler(f"Unbekannte Rolle: {rolle}")
@@ -64,7 +65,9 @@ async def chat_stream(
         # KEEP_ALIVE_INTERVIEW fuer die Architekten-Rollen) - sonst der
         # globale Default.
         "keep_alive": cfg.get("keep_alive", KEEP_ALIVE),
-        "think": cfg.get("think", False),
+        # think=None: Vorgabe der Rolle; explizit False nur fuer den Rueckfall
+        # in sammle_antwort() (siehe dort).
+        "think": cfg.get("think", False) if think is None else think,
         "options": optionen,
     }
     # Nur gesetzt, wenn explizit angefordert (z.B. "json" fuer die
@@ -152,14 +155,26 @@ async def sammle_antwort(
     OllamaFehler bei Bedarf in eine HTTPException, app/api/architekt.py
     faengt sie direkt als nicht-fatalen Fehler ab, siehe dortiger
     Fundus-Auto-Save)."""
-    text = ""
-    meta: dict = {}
-    async for event in chat_stream(base_url, rolle, system, user, ueberschreibe=ueberschreibe,
-                                   format=format, modell_override=modell_override):
-        if event.typ == "error":
-            raise OllamaFehler(f"Ollama-Fehler ({rolle}): {event.text}")
-        if event.typ == "done":
-            text, meta = event.text, event.meta
+    async def _einmal(think: bool | None) -> tuple[str, dict]:
+        text = ""
+        meta: dict = {}
+        async for event in chat_stream(base_url, rolle, system, user, ueberschreibe=ueberschreibe,
+                                       format=format, modell_override=modell_override, think=think):
+            if event.typ == "error":
+                raise OllamaFehler(f"Ollama-Fehler ({rolle}): {event.text}")
+            if event.typ == "done":
+                text, meta = event.text, event.meta
+        return text, meta
+
+    text, meta = await _einmal(None)
+    if not text and ROLLEN[rolle].get("think"):
+        # Rueckfall: Denk-Modelle wie gemma4:26b koennen das gesamte
+        # num_predict-Budget im "thinking" verbrauchen (done_reason=length)
+        # und liefern dann KEINE Antwort. Statt den ganzen Lauf scheitern zu
+        # lassen, einmal ohne Denken wiederholen (Live-Test 2026-12-22: Lektor-
+        # Abschnitt, 12288 Denk-Tokens ohne Antwort; ohne think 3-7 s).
+        text, meta = await _einmal(False)
+        meta = dict(meta, think_rueckfall=True)
     if not text:
         raise OllamaFehler(f"Leere Antwort von Rolle '{rolle}' erhalten.")
     return text, meta
