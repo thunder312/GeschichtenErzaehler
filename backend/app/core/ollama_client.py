@@ -34,6 +34,21 @@ class ChatEvent:
     meta: dict = field(default_factory=dict)
 
 
+# Modelle, die NIE denken duerfen: gemma4:26b verbraucht dabei regelmaessig das
+# komplette num_predict-Budget ohne Antwort (Messung 2026-12-22: 4 bis 17 Minuten
+# je Leerlauf) und findet ohne Denken alle eingebauten Testfehler. Das kleine
+# gemma4 braucht das Denken dagegen (ohne: viele Fehlalarme).
+MODELLE_OHNE_DENKEN = ("gemma4:26b",)
+
+
+def denken_an(rolle: str, modell: str, think: bool | None = None) -> bool:
+    """think=None: Vorgabe der Rolle; explizit False nur fuer den Rueckfall in
+    sammle_antwort()."""
+    if modell.startswith(MODELLE_OHNE_DENKEN):
+        return False
+    return ROLLEN[rolle].get("think", False) if think is None else think
+
+
 async def chat_stream(
     base_url: str,
     rolle: str,
@@ -65,9 +80,7 @@ async def chat_stream(
         # KEEP_ALIVE_INTERVIEW fuer die Architekten-Rollen) - sonst der
         # globale Default.
         "keep_alive": cfg.get("keep_alive", KEEP_ALIVE),
-        # think=None: Vorgabe der Rolle; explizit False nur fuer den Rueckfall
-        # in sammle_antwort() (siehe dort).
-        "think": cfg.get("think", False) if think is None else think,
+        "think": denken_an(rolle, modell, think),
         "options": optionen,
     }
     # Nur gesetzt, wenn explizit angefordert (z.B. "json" fuer die
@@ -155,10 +168,10 @@ async def sammle_antwort(
     OllamaFehler bei Bedarf in eine HTTPException, app/api/architekt.py
     faengt sie direkt als nicht-fatalen Fehler ab, siehe dortiger
     Fundus-Auto-Save)."""
-    async def _einmal(think: bool | None) -> tuple[str, dict]:
+    async def _einmal(think: bool | None, optionen: dict | None = ueberschreibe) -> tuple[str, dict]:
         text = ""
         meta: dict = {}
-        async for event in chat_stream(base_url, rolle, system, user, ueberschreibe=ueberschreibe,
+        async for event in chat_stream(base_url, rolle, system, user, ueberschreibe=optionen,
                                        format=format, modell_override=modell_override, think=think):
             if event.typ == "error":
                 raise OllamaFehler(f"Ollama-Fehler ({rolle}): {event.text}")
@@ -166,7 +179,17 @@ async def sammle_antwort(
                 text, meta = event.text, event.meta
         return text, meta
 
-    text, meta = await _einmal(None)
+    try:
+        text, meta = await _einmal(None)
+    except OllamaFehler as e:
+        if "token repeat limit" not in str(e):
+            raise
+        # Ollama bricht Antworten ab, die sich in Wiederholungen festfahren
+        # (gemma4:26b und Mistral im JSON-Modus, Messung 2026-12-22). Mit
+        # festem Seed wuerde dasselbe wieder passieren - deshalb einmal mit
+        # anderem Seed und Wiederholungsstrafe. Sonst scheitert der ganze
+        # Schritt und der Automatikmodus schreibt das Kapitel neu.
+        text, meta = await _einmal(None, {**(ueberschreibe or {}), "seed": 7, "repeat_penalty": 1.15})
     if not text and ROLLEN[rolle].get("think"):
         # Rueckfall: Denk-Modelle wie gemma4:26b koennen das gesamte
         # num_predict-Budget im "thinking" verbrauchen (done_reason=length)

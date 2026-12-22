@@ -174,18 +174,21 @@ async def _entwurf_lauf(settings: Settings, username: str, projekt_root,
         # SYSTEM_PROMPT-Präfix davor über Aufrufe hinweg cachebar bleibt.
         system = gk.system_prompt() + _fundus_kontext(settings, username, projekt_root)
         user = gk.randbedingungen_json(rb)
-        modell = rollen_modell_override(settings, "geruest_dramaturg")
         schema = gk.antwort_schema(rb.kapitelanzahl, gk.vorlage_pflicht(rb))
         ueberschreibe = {
             "num_ctx": gk.num_ctx_fuer(rb.kapitelanzahl, len(rb.vorlage)),
             "num_predict": gk.num_predict_fuer(rb.kapitelanzahl, gk.vorlage_pflicht(rb)),
         }
         protokoll.update(
-            modell=modell, optionen=ueberschreibe, vorlage_zeichen=len(rb.vorlage),
+            optionen=ueberschreibe, vorlage_zeichen=len(rb.vorlage),
             vorlage_gekuerzt=vorlage_gekuerzt, system_prompt=system, user_prompt=user,
         )
 
         with ollama_basis_url(settings, ssh_ziel_id) as base_url:
+            # Erst hier: rollen_modell_override() kennt das KI-Ziel nur innerhalb
+            # von ollama_basis_url() - davor lief immer das Default-Modell.
+            modell = rollen_modell_override(settings, "geruest_dramaturg")
+            protokoll["modell"] = modell
             ergebnis = None
             for versuch in (1, 2):
                 nachricht = user if versuch == 1 else (
