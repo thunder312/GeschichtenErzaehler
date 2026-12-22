@@ -46,6 +46,7 @@ Prompt-Treue. Konsequenzen fuer die Defaults hier:
 from __future__ import annotations
 
 import asyncio
+import logging
 import base64
 import io
 import time
@@ -93,6 +94,7 @@ STANDARD_HEIGHT = 1024
 # Wie oft der Job-Status abgefragt wird, waehrend sd-server rechnet. 3s: FLUX
 # auf der 780M-iGPU braucht Minuten, haeufigeres Pollen brauchte nur den
 # SSH-Tunnel (siehe app/core/ssh_manager.py) unnoetig unter Last.
+logger = logging.getLogger(__name__)
 POLL_INTERVALL_S = 3.0
 
 # Zweites Bildmodell (siehe app/services.py:bild_basis_url, modell="pony"):
@@ -302,7 +304,18 @@ async def generiere_cover(base_url: str, prompt: str, timeout: float = 600.0,
             job_url = f"{base_url}/sdcpp/v1/jobs/{job_id}"
 
             while True:
-                stand = await client.get(job_url)
+                try:
+                    stand = await client.get(job_url)
+                except httpx.TransportError as e:
+                    # Der Job laeuft auf dem sd-server weiter, auch wenn eine
+                    # einzelne Statusabfrage abreisst - passiert, wenn der PC
+                    # nebenbei Modelle umlaedt (Vorfall 2026-12-22: Bild nach
+                    # 85 s fertig, Abfrage nach 28 s "Server disconnected").
+                    if time.monotonic() >= frist:
+                        raise
+                    logger.warning("Statusabfrage Bild-Job %s abgerissen, neuer Versuch: %s", job_id, e)
+                    await asyncio.sleep(POLL_INTERVALL_S)
+                    continue
                 if stand.status_code >= 400:
                     raise BildGenerierungFehler(
                         f"Job-Status von sd-server nicht abrufbar (HTTP "
