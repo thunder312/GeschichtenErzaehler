@@ -41,11 +41,26 @@ while ($true) {
         @weiterleitungen `
         tunnel@82.165.153.177 2>&1)
     $zeilen | Add-Content $log
-    # Schlug sofort ein Port-Forwarding fehl, fehlt auf Strato vermutlich
-    # PermitOpen für einen der neuen Ports -> eine Stufe weniger weiterleiten.
-    if ($stufe -lt 3 -and ((Get-Date) - $start).TotalSeconds -lt 20 -and ($zeilen -match "forwarding failed")) {
-        $stufe++
-        "$(Get-Date -Format s) Port-Forwarding abgelehnt (PermitOpen auf Strato fehlt?) - weiter mit Stufe $stufe" | Add-Content $log
+    $sofort = ((Get-Date) - $start).TotalSeconds -lt 20
+    if ($sofort -and ($zeilen -match "forwarding failed")) {
+        # Scheitert schon 18331 (ist in jeder Stufe dabei), hält noch eine alte,
+        # tote Verbindung die Ports fest - Strato gibt sie erst nach einigen
+        # Minuten frei (ClientAlive 3 x 120 s). Dann auf derselben Stufe warten,
+        # sonst bliebe der Tunnel danach dauerhaft bei "nur Ollama" (Vorfall
+        # 22.12.2026 nach Internet-Ausfall).
+        if ($zeilen -match "listen port 18331\b") {
+            "$(Get-Date -Format s) Ports auf Strato noch belegt - neuer Versuch mit Stufe $stufe" | Add-Content $log
+        }
+        # Wird nur ein zusätzlicher Port abgelehnt, fehlt auf Strato vermutlich
+        # PermitOpen dafür -> eine Stufe weniger weiterleiten.
+        elseif ($stufe -lt 3) {
+            $stufe++
+            "$(Get-Date -Format s) Port-Forwarding abgelehnt (PermitOpen auf Strato fehlt?) - weiter mit Stufe $stufe" | Add-Content $log
+        }
+    }
+    # Stand die Verbindung und riss dann ab, wieder mit allen Ports versuchen.
+    elseif (-not $sofort) {
+        $stufe = 0
     }
     "$(Get-Date -Format s) Tunnel beendet (Exit $LASTEXITCODE), Neustart in 5 s" | Add-Content $log
     Start-Sleep -Seconds 5
