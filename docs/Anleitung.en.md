@@ -46,12 +46,11 @@ roles that work on it one after another or in parallel:
 | **Autor** (Author) | Writes the actual chapters, one chapter per call | Schreiben |
 | **Anachronismus-Prüfer** (Anachronism Reviewer) | Historical errors against the year and the forbidden list | runs automatically after every write, manually in Prüfen & Anwenden |
 | **Kontinuitäts-Prüfer** (Continuity Reviewer) | Contradictions with the previous chapter or the subplot, open threads at the last chapter | runs automatically after every write, manually in Prüfen & Anwenden |
-| **Lektor** (Copy Editor) | Grammar, spelling, sentence structure (among others, a dedicated reviewer solely for verb-final position in subordinate clauses) | runs automatically after every write, manually in Prüfen & Anwenden |
+| **Lektor** (Copy Editor) | Grammar, spelling, sentence structure (including verb-final position in subordinate clauses) | runs automatically after every write, manually in Prüfen & Anwenden |
 | **Chronist** (Chronicler) | Summarizes the current state after each chapter (characters, relationships, open threads) | Stand & Export |
 | **Fundus-Pfleger** (Character Pool Curator) | Carries characters from finished stories over into the reusable character pool | Personen-Fundus |
 
-All four reviewer roles (anachronism, continuity, copy editor, sentence
-structure) run automatically **in parallel** after each chapter is
+All three reviewer roles (anachronism, continuity, copy editor) run automatically **in parallel** after each chapter is
 written; their findings end up together in a single, category-color-coded
 list in the **Prüfen & Anwenden** (Review & Apply) tab.
 
@@ -221,8 +220,8 @@ After "Schreiben starten" (Start writing), the following run automatically:
 - **Spell-checking (hunspell)** against a real German dictionary
   (complements the language-model check with invented but grammatically
   plausible words)
-- **All four reviewer roles** (anachronism, continuity, copy editor,
-  sentence structure) directly afterward, in parallel
+- **All three reviewer roles** (anachronism, continuity, copy editor)
+  directly afterward, in parallel
 - **Chapter-restart, premature-chapter-end and repetition detection** —
   automatically cuts off duplicate chapter headings, prematurely
   concluded but still-continued scenes, and internally repeated paragraph
@@ -240,7 +239,7 @@ starten" is clicked — the old version is automatically backed up as a
 
 | Tab | Effect |
 |---|---|
-| **Prüfen & Anwenden** (Review & Apply) | Shows the entire, cross-chapter chapter text in an editor, with all findings from all four reviewer roles (anachronism, plausibility, continuity, copy-editing) next to it, color-coded by category. Any finding with a concrete, unambiguous replacement suggestion can be applied with a click (editor widget or list button) — a plain text replacement in the browser, no further AI call. "Erneut prüfen" (Review again) per chapter restarts the four reviewer roles. "Ablehnen" (Reject) instead marks a finding permanently as "not an error" — e.g. an intentionally chosen canon deviation in a fan-fiction era (different characters/locations than the original). The finding disappears immediately and is not reported again on a future review, project-wide, not just for this chapter. |
+| **Prüfen & Anwenden** (Review & Apply) | Shows the entire, cross-chapter chapter text in an editor, with all findings from all reviewer roles (anachronism, plausibility, continuity, copy-editing) next to it, color-coded by category. Any finding with a concrete, unambiguous replacement suggestion can be applied with a click (editor widget or list button) — a plain text replacement in the browser, no further AI call. "Erneut prüfen" (Review again) per chapter restarts the reviewer roles. "Ablehnen" (Reject) instead marks a finding permanently as "not an error" — e.g. an intentionally chosen canon deviation in a fan-fiction era (different characters/locations than the original). The finding disappears immediately and is not reported again on a future review, project-wide, not just for this chapter. |
 | **Rechtschreibung** (Spelling) | Interactive: go through unknown words (hunspell) one by one with sentence context — clicking jumps to the spot in the editor, correct it there by hand |
 
 Contradictory suggestions from two reviewers, as well as findings whose
@@ -274,6 +273,9 @@ default, independent of cleanup) also updates the **Personen-Fundus**
   outline (via AI), or enter your own prompt, then generate it. Requires
   an AI target with a configured **image port** (see section 8) — without
   such a target, this section stays hidden.
+  When generating, the text model is first unloaded from memory (not while
+  an automatic run is writing), and a stopped image server is started if
+  the AI target has container control.
 - **"Alle Kapitel zusammenfassen"** (Merge all chapters) — the same as
   the auto-export, available manually at any time.
 - **"Als PDF-Buch herunterladen"** (Download as PDF book) — produces a

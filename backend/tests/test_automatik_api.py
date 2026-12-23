@@ -897,6 +897,7 @@ def test_lektor_laeuft_pro_abschnitt_und_nachlauf_ohne_inhaltspruefer(client, pr
     asyncio.run(pipeline._pruefe_kapitel(settings, projekt, "http://x", 1, text))
     assert aufrufe.count("lektor") > 1
     assert "anachronismus" in aufrufe and "kontinuitaet" in aufrufe
+    assert "satzbau" not in aufrufe
 
 
 # --- Optionen "Sound bei Fertigstellung" / "Danach PC herunterfahren" -------

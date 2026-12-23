@@ -43,7 +43,7 @@ export function StandExportPage({
   const bildZiele = sshZiele.filter((z) => verfuegbareBildModelle(z).length > 0);
   const [bildZielId, setBildZielId] = useState("");
   const bildZielAusgewaehlt = bildZiele.find((z) => z.id === bildZielId);
-  const [bildModell, setBildModell] = useState<BildModell>("flux");
+  const [bildModell, setBildModell] = useState<BildModell>("krea2");
   const [coverPrompt, setCoverPrompt] = useState("");
   const [coverVorhanden, setCoverVorhanden] = useState(false);
   const [coverVersion, setCoverVersion] = useState(0);

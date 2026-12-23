@@ -45,11 +45,11 @@ arbeiten:
 | **Autor** | Schreibt die eigentlichen Kapitel, ein Kapitel pro Aufruf | Schreiben |
 | **Anachronismus-Prüfer** | Historische Fehler gegen Jahr und Verbotsliste | läuft automatisch nach jedem Schreiben, manuell in Prüfen & Anwenden |
 | **Kontinuitäts-Prüfer** | Widersprüche zum vorigen Kapitel bzw. zum Nebenstrang, offene Fäden am letzten Kapitel | läuft automatisch nach jedem Schreiben, manuell in Prüfen & Anwenden |
-| **Lektor** | Grammatik, Rechtschreibung, Satzbau (u. a. ein dedizierter Prüfer nur für die Verb-Letzt-Stellung in Nebensätzen) | läuft automatisch nach jedem Schreiben, manuell in Prüfen & Anwenden |
+| **Lektor** | Grammatik, Rechtschreibung, Satzbau (auch die Verbstellung in Nebensätzen) | läuft automatisch nach jedem Schreiben, manuell in Prüfen & Anwenden |
 | **Chronist** | Fasst nach jedem Kapitel den aktuellen Stand zusammen (Figuren, Beziehungen, offene Fäden) | Stand & Export |
 | **Fundus-Pfleger** | Übernimmt Figuren aus abgeschlossenen Geschichten in den wiederverwendbaren Figuren-Fundus | Personen-Fundus |
 
-Alle vier Prüfer-Rollen (Anachronismus, Kontinuität, Lektor, Satzbau) laufen
+Alle drei Prüfer-Rollen (Anachronismus, Kontinuität, Lektor) laufen
 nach jedem geschriebenen Kapitel automatisch **parallel**, ihre Funde landen
 gemeinsam in einer einzigen, farblich nach Kategorie markierten Liste im Tab
 **Prüfen & Anwenden**.
@@ -254,8 +254,8 @@ Nach „Schreiben starten“ läuft automatisch mit:
 - **Rechtschreibprüfung (hunspell)** gegen ein echtes deutsches
   Wörterbuch (ergänzt die Sprachmodell-Prüfung um erfundene, aber
   grammatisch plausible Wörter)
-- **Alle vier Prüfer-Rollen** (Anachronismus, Kontinuität, Lektor,
-  Satzbau) direkt im Anschluss, parallel
+- **Alle drei Prüfer-Rollen** (Anachronismus, Kontinuität,
+  Lektor) direkt im Anschluss, parallel
 - **Kapitel-Neustart-**, **Vorzeitiges-Kapitelende-** und
   **Wiederholungs-Erkennung** — schneidet doppelte Kapitelüberschriften,
   verfrüht abgeschlossene, aber weitergeschriebene Szenen sowie intern
@@ -306,7 +306,10 @@ Tab **Stand & Export**:
 - **„Titelbild“** — schlägt (per KI) einen deutschen Bildprompt aus dem
   Gerüst vor, oder eigenen Prompt eintragen, dann generieren lassen.
   Braucht ein KI-Ziel mit hinterlegtem **Bild-Port** (siehe Abschnitt 8) —
-  ohne ein solches Ziel bleibt der Bereich ausgeblendet.
+  ohne ein solches Ziel bleibt der Bereich ausgeblendet. Beim Generieren
+  wird zuerst das Text-Modell aus dem Speicher entladen (nicht, während
+  eine Automatik schreibt) und eine ausgeschaltete Bild-KI gestartet,
+  sofern das KI-Ziel eine Container-Steuerung hat.
 - **„Alle Kapitel zusammenfassen“** — dasselbe wie der Auto-Export, manuell
   jederzeit möglich.
 - **„Als PDF-Buch herunterladen“** — erzeugt ein gestaltetes PDF im Stil
@@ -326,7 +329,7 @@ leicht wieder, ohne technische Interna durchsuchen zu müssen.
 
 Im Tab **Personas** lassen sich die Rollen-Anweisungen (Architekt, Autor,
 Anachronismus-Prüfer, Chronist, Kontinuitäts-Prüfer, Lektor, Satzbau-
-Prüfer) für das aktuell offene Projekt individuell anpassen — Änderungen
+Prüfer; letzterer ist abgeschaltet) für das aktuell offene Projekt individuell anpassen — Änderungen
 wirken sich nur auf **dieses** Projekt aus, nicht rückwirkend auf andere
 oder auf die zentrale Epochen-Bibliothek.
 

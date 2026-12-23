@@ -19,7 +19,7 @@ $env:STEUERUNG_TOKEN_FILE = Join-Path $ordner "token"
 # Ollama plus die Bild-KIs von BildKI (D:\KI-Server\Dienste\bild-kis*.yaml): Ollama und Bild-KIs teilen sich die
 # 16 GB VRAM der RTX 5070 Ti. Mit den sd-server-Namen kann die Speicherkontrolle der App (Einstellungen: Container)
 # laufende Bild-KIs sehen und vor dem Schreiben stoppen.
-$env:STEUERBARE_CONTAINER = "ollama,sd-server,sd-server-pony,sd-server-dev,sd-server-kontext"
+$env:STEUERBARE_CONTAINER = "ollama,sd-server,sd-server-pony,sd-server-dev,sd-server-kontext,sd-server-krea2"
 $env:DOCKER_DESKTOP_EXE = $k.dockerDesktop
 $env:PYTHONIOENCODING = "utf-8"
 

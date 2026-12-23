@@ -15,7 +15,7 @@ const BESCHRIFTUNG: Record<string, string> = {
   chronist: "📖 Chronist",
   pruefer_kontinuitaet: "🔗 Kontinuitäts-Prüfer",
   lektor: "🪄 Lektor",
-  pruefer_satzbau: "📐 Satzbau-Prüfer (Verb-Letzt)",
+  pruefer_satzbau: "📐 Satzbau-Prüfer (abgeschaltet)",
 };
 
 /** Editor fuer die Rollen-Prompts (personas/*.txt) dieses Projekts. Jedes

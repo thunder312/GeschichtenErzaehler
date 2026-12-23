@@ -13,6 +13,7 @@ base_url.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -164,6 +165,25 @@ async def chat_stream(
             f"Container? Bei einem entfernten Ziel: SSH-Verbindung/Tunnel "
             f"pruefen."
         ) from e
+
+
+logger = logging.getLogger(__name__)
+
+
+async def modelle_entladen(base_url: str) -> list[str]:
+    """Alle geladenen Modelle sofort aus dem Speicher werfen (keep_alive=0),
+    z.B. bevor die Bild-KI denselben Grafikspeicher braucht. Ein Fehler hier
+    verhindert nichts - es wird nur langsamer."""
+    entladen: list[str] = []
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            geladen = (await client.get(f"{base_url}/api/ps")).json().get("models", [])
+            for modell in geladen:
+                await client.post(f"{base_url}/api/generate", json={"model": modell["name"], "keep_alive": 0})
+                entladen.append(modell["name"])
+    except (httpx.HTTPError, ValueError) as e:
+        logger.warning("Modelle nicht entladen (%s): %s", base_url, e)
+    return entladen
 
 
 async def sammle_antwort(

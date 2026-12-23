@@ -56,7 +56,7 @@ from app.core.befunde_merge import (
 )
 from app.core.bild_generierung import BildGenerierungFehler
 from app.core.fundstellen import befunde_neu_verankern, finde_fundstelle
-from app.core.ollama_client import OllamaFehler, chat_stream
+from app.core.ollama_client import OllamaFehler, chat_stream, modelle_entladen
 from app.core.ollama_client import sammle_antwort as _sammle_antwort
 from app.core.pdf_export import buch_pdf_erzeugen
 from app.core.pruef_schema import AnachronismusAntwortLLM, KontinuitaetAntwortLLM, LektorAntwortLLM
@@ -579,6 +579,9 @@ def _autor_system_prompt(projekt_root: Path) -> str:
 # Ollama-Aufrufs fuer diese eine Rolle.
 SATZBAU_ABSCHNITT_ZEICHEN = 1500
 LEKTOR_ABSCHNITT_ZEICHEN = 2000
+# Abgeschaltet seit 2026-12-23: in "Nina findet Heimat" fast nur Fehlalarme,
+# eine falsche Umstellung landete im Text. Die Verbstellung prueft der Lektor mit.
+SATZBAU_PRUEFER_AKTIV = False
 
 
 def _text_in_abschnitte_teilen(text: str, ziel_zeichen: int = SATZBAU_ABSCHNITT_ZEICHEN) -> list[str]:
@@ -767,7 +770,7 @@ async def _pruefe_kapitel(settings: Settings, projekt: Path, base_url: str, n: i
         ))]
 
     satzbau_persona = pd.persona_lesen(projekt.parent, "pruefer_satzbau")
-    satzbau_abschnitte = _text_in_abschnitte_teilen(kapiteltext)
+    satzbau_abschnitte = _text_in_abschnitte_teilen(kapiteltext) if SATZBAU_PRUEFER_AKTIV else []
 
     # Lektor wie Satzbau in Abschnitten (siehe SATZBAU_ABSCHNITT_ZEICHEN): ein
     # Aufruf ueber das ganze Kapitel uebersah auf einem echten Projekt
@@ -2409,30 +2412,25 @@ def _cover_log_eintrag_anlegen(
     log_pfad.write_text(cl.log_serialisieren(eintraege, eintrag.id), encoding="utf-8")
 
 
-async def _bildki_container_sicherstellen(settings: Settings, bild_ziel_id: str,
-                                          bild_modell: str, projekt_root: Path,
-                                          trotz_schreibens: bool) -> None:
-    """Feature "KI- und Speicherkontrolle": ist der für dieses Bildmodell
-    zuständige Container heruntergefahren (weil beim Schreibstart gestoppt),
-    ihn hier hochfahren. Läuft gerade ein Automatik-Lauf, VORHER per 409 die
-    Performance-Warnung erzwingen (Frontend: "auf eigene Gefahr"); erst mit
-    trotz_schreibens=True wird der Container mitten im Lauf gestartet."""
+async def _bildki_container_pruefen(settings: Settings, bild_ziel_id: str,
+                                    bild_modell: str, schreibt: bool,
+                                    trotz_schreibens: bool) -> str | None:
+    """Liefert den Container, der für dieses Bildmodell noch gestartet werden
+    muss (None: läuft schon oder nicht fernsteuerbar). Läuft gerade ein
+    Automatik-Lauf, VORHER per 409 die Performance-Warnung erzwingen
+    (Frontend: "auf eigene Gefahr"); erst mit trotz_schreibens=True wird der
+    Container mitten im Lauf gestartet."""
     container = ath.BILD_MODELL_CONTAINER.get(bild_modell)
-    if not container:
-        return
-    aktiv, konfiguriert = db.einstellung_speicherkontrolle_lesen(settings.database_path)
-    if not aktiv or container not in konfiguriert:
-        return
-    if not athene_steuerung_verfuegbar(settings, bild_ziel_id):
-        return
+    if not container or not athene_steuerung_verfuegbar(settings, bild_ziel_id):
+        return None
     try:
-        host = await asyncio.to_thread(athene_status, settings, bild_ziel_id, konfiguriert)
+        host = await asyncio.to_thread(athene_status, settings, bild_ziel_id, [container])
     except ath.SteuerFehler:
-        return
+        return None
     laeuft = next((c["running"] for c in host["containers"] if c["name"] == container), True)
     if laeuft:
-        return
-    if automatik.status_lesen(projekt_root).get("laeuft") and not trotz_schreibens:
+        return None
+    if schreibt and not trotz_schreibens:
         raise HTTPException(409, detail={
             "code": "bildki_aus_waehrend_schreiben",
             "container": container,
@@ -2443,9 +2441,32 @@ async def _bildki_container_sicherstellen(settings: Settings, bild_ziel_id: str,
                 f"laufenden Text. Trotzdem generieren?"
             ),
         })
-    await asyncio.to_thread(athene_container_setzen, settings, bild_ziel_id, container, "start")
+    return container
+
+
+async def _bildki_vorbereiten(settings: Settings, bild_ziel_id: str, bild_modell: str,
+                              container: str | None, schreibt: bool) -> None:
+    """Erst Speicher freimachen, dann die Bild-KI starten. Text- und Bild-Modell
+    passen nicht gleichzeitig auf eine 16-GB-Karte (Vorfall 2026-12-22: Gemma
+    26B blieb nach der Prompt-Übersetzung geladen, Krea 2 lagerte minutenlang
+    um). Beim Schreiben bleibt das Text-Modell geladen."""
+    if not schreibt:
+        with ollama_basis_url(settings, bild_ziel_id) as base_url:
+            await modelle_entladen(base_url)
+    if not container:
+        return
+    try:
+        await asyncio.to_thread(athene_container_setzen, settings, bild_ziel_id, container, "start")
+    except ath.SteuerFehler as e:
+        # z.B. ein Steuer-Dienst, der den Container nicht kennt - läuft er
+        # trotzdem, klappt die Erzeugung; sonst meldet sie "nicht erreichbar".
+        logging.getLogger(__name__).warning("Bild-Container %s nicht gestartet: %s", container, e)
+        return
     with bild_basis_url(settings, bild_ziel_id, modell=bild_modell) as base_url:
-        await bild_generierung.warte_bis_bereit(base_url)
+        try:
+            await bild_generierung.warte_bis_bereit(base_url)
+        except BildGenerierungFehler as e:
+            raise HTTPException(502, str(e)) from e
 
 
 @router.post("/{ordner:path}/cover/generieren")
@@ -2476,8 +2497,9 @@ async def cover_generieren(ordner: str, anfrage: CoverGenerierenAnfrage,
     Score-Tag-Praefix + LoRA/Sampler/CFG)."""
     projekt_root = projekt_pfad(settings, benutzer.username, ordner)
     projekt = projekt_root / "projekt"
-    await _bildki_container_sicherstellen(
-        settings, bild_ziel_id, anfrage.bild_modell, projekt_root, trotz_schreibens,
+    schreibt = bool(automatik.status_lesen(projekt_root).get("laeuft"))
+    container = await _bildki_container_pruefen(
+        settings, bild_ziel_id, anfrage.bild_modell, schreibt, trotz_schreibens,
     )
     with ollama_basis_url(settings, ssh_ziel_id) as text_base_url:
         text_modell = rollen_modell_override(settings, "cover_prompt")
@@ -2492,6 +2514,7 @@ async def cover_generieren(ordner: str, anfrage: CoverGenerierenAnfrage,
     parameter = bild_generierung.cover_generierung_parameter(
         anfrage.bild_modell, prompt_englisch.strip()
     )
+    await _bildki_vorbereiten(settings, bild_ziel_id, anfrage.bild_modell, container, schreibt)
     with bild_basis_url(settings, bild_ziel_id, modell=anfrage.bild_modell) as base_url:
         try:
             bild_bytes = await bild_generierung.generiere_cover(base_url, **parameter)

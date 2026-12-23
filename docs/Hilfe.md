@@ -9,8 +9,8 @@
    beantworten. Am Ende steht automatisch das Story-Gerüst, und der
    Projektordner wird nach dem gewählten Titel umbenannt.
 3. **Schreiben** → Kapitel 1 schreiben lassen. Läuft automatisch mit:
-   Rechtschreibprüfung sowie alle vier Prüfer-Rollen (Anachronismus,
-   Kontinuität, Lektor, Satzbau).
+   Rechtschreibprüfung sowie alle drei Prüfer-Rollen (Anachronismus,
+   Kontinuität, Lektor).
 4. Bei Bedarf: **Prüfen & Anwenden** — alle Prüfer-Funde in einer Liste,
    farblich nach Kategorie unterschieden, jeder Fund mit konkretem
    Ersatzvorschlag per Klick übernehmbar. **Rechtschreibung** — unbekannte

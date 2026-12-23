@@ -1016,7 +1016,7 @@ const PERSONA_LABELS: Record<string, string> = {
   kontinuitaet: "Prüfer: Kontinuität",
   fundus_pfleger: "Fundus-Pfleger",
   lektor: "Lektor",
-  satzbau: "Prüfer: Satzbau (Verb-Letzt)",
+  satzbau: "Prüfer: Satzbau (abgeschaltet)",
 };
 
 interface PersonaModellZuordnungProps {

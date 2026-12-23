@@ -25,6 +25,19 @@ def client(tmp_path):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture(autouse=True)
+def entladen(monkeypatch):
+    """Kein Test darf die Modelle eines echten, lokalen Ollama entladen."""
+    aufrufe = []
+
+    async def fake(base_url):
+        aufrufe.append(base_url)
+        return []
+
+    monkeypatch.setattr(api_pipeline, "modelle_entladen", fake)
+    return aufrufe
+
+
 @pytest.fixture
 def projekt(client):
     r = client.post("/api/projects", json={"titel": "Testprojekt", "epoche": "Regency"})
@@ -217,3 +230,26 @@ def test_cover_generieren_faehrt_bildki_still_hoch_wenn_kein_lauf_aktiv(client, 
     )
     assert r.status_code == 200
     assert ("sd-server", "start") in starts
+
+
+@pytest.mark.parametrize("automatik_laeuft, erwartet", [
+    (False, ["entladen", "start"]),
+    (True, ["start"]),
+])
+def test_speicher_wird_vor_der_bild_ki_frei(client, projekt, bild_ziel_id, monkeypatch, automatik_laeuft, erwartet):
+    """Ohne Speicherkontrolle-Einstellung: erst Text-Modell entladen, dann den
+    Bild-Container starten - beim Schreiben bleibt das Modell geladen."""
+    _cover_mocks(monkeypatch, container_laeuft=False, automatik_laeuft=automatik_laeuft)
+    ablauf = []
+
+    async def entladen(base_url):
+        ablauf.append("entladen")
+
+    monkeypatch.setattr(api_pipeline, "modelle_entladen", entladen)
+    monkeypatch.setattr(api_pipeline, "athene_container_setzen", lambda *a: ablauf.append("start"))
+    r = client.post(
+        f"/api/projects/{projekt}/cover/generieren?bild_ziel_id={bild_ziel_id}&trotz_schreibens=true",
+        json={"prompt": "ein Schloss", "bild_modell": "flux"},
+    )
+    assert r.status_code == 200
+    assert ablauf == erwartet
